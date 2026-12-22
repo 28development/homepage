@@ -41,6 +41,8 @@ const { base = '', ground = 'stone' } = Astro.props;
     padding-inline: var(--edge);
     border-bottom: 1px solid transparent;
     color: var(--read);
+    /* Stays where it is while the page below it changes. */
+    view-transition-name: bar;
     transition: translate 420ms var(--ease-out), background-color 240ms, border-color 240ms, color 240ms;
   }
 

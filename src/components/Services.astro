@@ -12,7 +12,7 @@ const { services } = site;
     <ul class="offer__list">
       {services.items.map((item) => (
         <li class="offer__item" data-scene={item.shape} data-stage="#offer-stage">
-          <div class="offer__inline" data-stage-inline></div>
+          <div class="offer__inline" data-stage-inline data-turn></div>
           <div class="offer__text over">
             <h3 class="title">{item.title}</h3>
             <p>{item.text}</p>
@@ -20,11 +20,12 @@ const { services } = site;
               <div><dt>Technologien</dt><dd>{item.stack.join(', ')}</dd></div>
               <div><dt>Referenz</dt><dd>{item.reference}</dd></div>
             </dl>
+            {item.hint && <p class="offer__hint small soft">{item.hint}</p>}
           </div>
         </li>
       ))}
     </ul>
-    <div class="offer__side"><div class="offer__stage" id="offer-stage"></div></div>
+    <div class="offer__side"><div class="offer__stage" id="offer-stage" data-turn></div></div>
   </div>
 </section>
 
@@ -53,6 +54,10 @@ const { services } = site;
 
   .offer__text .facts {
     margin-top: 6px;
+  }
+
+  :global(html:not(.gl)) .offer__hint {
+    display: none;
   }
 
   .offer__stage {

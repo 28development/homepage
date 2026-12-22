@@ -5,7 +5,7 @@
   font-family: 'Stack Sans Notch';
   font-style: normal;
   font-display: swap;
-  font-weight: 500 700;
+  font-weight: 600;
   src: url('../assets/fonts/stack-sans-notch.woff2') format('woff2');
 }
 
@@ -118,6 +118,8 @@ html {
   /* Follows the ground in view, so that pulling past the end shows no foreign colour. */
   background: var(--now, var(--stone));
   scrollbar-color: #8a939f transparent;
+  /* Buttons and links answer a finger themselves. */
+  -webkit-tap-highlight-color: transparent;
   scroll-padding-top: 0;
 }
 
@@ -175,6 +177,12 @@ button {
   color: inherit;
 }
 
+a,
+button,
+label {
+  touch-action: manipulation;
+}
+
 ::selection {
   background: var(--ink);
   color: #ffffff;
@@ -222,6 +230,19 @@ button {
 
 html:not(.gl) .flut {
   display: none;
+}
+
+/* The models can be turned by hand. Up and down stays with the page. */
+html.gl [data-turn] {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.is-turning,
+html.is-turning * {
+  cursor: grabbing !important;
 }
 
 /* Under the pointer a picture gives way to the blocks it is made of (stage.ts sets the hole). */
@@ -381,10 +402,18 @@ html.gl[data-motion='full'] [data-sharp] {
   transition: background-size 420ms var(--ease-out);
 }
 
-.link:hover,
+.link:active,
 .link:focus-visible,
-button:hover > .link {
+button:active > .link {
   background-size: 100% 2px, 100% 1px;
+}
+
+/* Only where there is a real pointer: after a tap the line would stay. */
+@media (hover: hover) {
+  .link:hover,
+  button:hover > .link {
+    background-size: 100% 2px, 100% 1px;
+  }
 }
 
 /* High contrast drops backgrounds; there the plain underline takes over. */
@@ -450,6 +479,7 @@ mark.todo {
   .hero__stage,
   .offer__side,
   .offer__inline,
+  .offer__hint,
   .stack__stage,
   .stack__pick,
   .end__stage,
@@ -543,6 +573,12 @@ mark.todo {
   ::view-transition-new(*) {
     animation: none !important;
   }
+}
+
+html[data-motion='reduced']::view-transition-group(*),
+html[data-motion='reduced']::view-transition-old(*),
+html[data-motion='reduced']::view-transition-new(*) {
+  animation: none !important;
 }
 
 ::view-transition-old(root) {

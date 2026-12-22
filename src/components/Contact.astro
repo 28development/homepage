@@ -3,12 +3,12 @@ import { site, plain } from '../content/site';
 const { contact, links } = site;
 const mail = plain(links.email);
 ---
-<section class="end sheet g-ink" id="kontakt" data-ground="ink" data-scene="dot" data-stage="#end-stage" aria-labelledby="end-title">
+<section class="end sheet g-ink" id="kontakt" data-ground="ink" data-scene="dot" data-other="letter" data-stage="#end-stage" aria-labelledby="end-title">
   <div class="end__say over">
     <h2 class="head" id="end-title">{contact.heading}</h2>
     <p class="lead">{contact.invitation}</p>
     <p class="end__go">
-      <a class="key" data-stir="#end-stage" href={`mailto:${mail}?subject=${encodeURIComponent(contact.subject)}`}>E-Mail schreiben</a>
+      <a class="key" data-letter href={`mailto:${mail}?subject=${encodeURIComponent(contact.subject)}`}>E-Mail schreiben</a>
       <button class="end__copy" type="button" data-copy={mail}><span class="link" aria-live="polite"><span>Adresse kopieren</span></span></button>
     </p>
     <dl class="facts end__facts">
@@ -18,7 +18,7 @@ const mail = plain(links.email);
       <div><dt>Standort</dt><dd>{site.location}</dd></div>
     </dl>
   </div>
-  <div class="end__stage" id="end-stage"></div>
+  <div class="end__stage" id="end-stage" data-turn></div>
 </section>
 
 <style>

@@ -44,6 +44,8 @@ export interface Service {
   stack: string[];
   /** Where it is in use. */
   reference: string;
+  /** Only shown where the 3D models really run. */
+  hint?: string;
 }
 
 export interface StackLayer {
@@ -134,6 +136,7 @@ export const site = {
         text: 'Interaktive 3D-Darstellungen und Animationen im Browser, die auch auf mobilen Geräten flüssig laufen.',
         stack: ['WebGL', 'Three.js', 'GSAP'],
         reference: 'Invite Studio: animierte Einladungen mit 3D-Effekten',
+        hint: 'Die Modelle auf dieser Seite lassen sich mit Maus oder Finger drehen.',
       },
     ] satisfies Service[] as Service[],
   },

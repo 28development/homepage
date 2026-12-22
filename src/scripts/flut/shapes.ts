@@ -6,7 +6,7 @@
  */
 
 export type ShapeName =
-  | 'mark' | 'lost' | 'sea' | 'browser' | 'phone' | 'servers' | 'agents' | 'knot' | 'stack' | 'dot' | 'picture';
+  | 'mark' | 'lost' | 'sea' | 'browser' | 'phone' | 'servers' | 'agents' | 'knot' | 'stack' | 'dot' | 'letter' | 'picture';
 
 export interface Job {
   layer: number;
@@ -314,6 +314,18 @@ const dot = (): Volume => ({
   half: [1, 1, 1],
 });
 
+/** A letter, sealed with the dot of the logo. */
+function letter(): Volume {
+  const solid: Solid = (x, y, z) => {
+    if (x * x + (y + 0.08) ** 2 + (z - 0.06) ** 2 <= 0.22 * 0.22) return 2;
+    if (Math.abs(x) > 1 || Math.abs(y) > 0.66 || z < -0.12) return 0;
+    if (y > -0.1 + Math.abs(x) * 0.76) return z <= 0.09 ? 1 : 0; // the flap
+    const seam = Math.abs(y + 0.66 - (1 - Math.abs(x)) * 0.6) < 0.028;
+    return z <= (seam ? -0.05 : 0.02) ? 1 : 0;
+  };
+  return { solid, half: [1, 0.66, 0.3] };
+}
+
 /** A picture: one block per pixel, front faces exactly on z = 0. */
 function picture(budget: number, aspect: number): Cells {
   const columns = Math.floor(Math.sqrt(budget * aspect));
@@ -347,6 +359,7 @@ export function build(job: Job, budget: number, narrow: boolean): Built {
     case 'knot': cells = fill(knot()); break;
     case 'stack': cells = fill(stack(), 0.05); half = [1.13, 1.2]; break;
     case 'dot': cells = fill(dot()); break;
+    case 'letter': cells = fill(letter()); break;
     case 'picture': cells = picture(budget, job.aspect ?? 1.6); half = [job.aspect ?? 1.6, 1]; break;
   }
 

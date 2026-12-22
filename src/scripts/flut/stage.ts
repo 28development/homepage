@@ -5,6 +5,8 @@
  * into one frame for the renderer.
  */
 import type { Built, Job, ShapeName } from './shapes';
+// Part of this file, so that the first form does not wait for one more request.
+import Shapes from './shapes.worker.ts?worker&inline';
 import { Renderer, type Frame, type Look } from './renderer';
 import { clamp, follow, linear, mix, smooth, turn, type Vec3 } from './maths';
 
@@ -27,12 +29,14 @@ interface Style {
   relief?: number;
   /** Distance to the page behind, in units of the form. */
   gap?: number;
+  /** Built without a back: it only turns as far as nobody notices. */
+  front?: boolean;
 }
 
 const on = (shape: ShapeName, more: Partial<Style> = {}): Style => ({ shape, colours: [PAPER, RED, SILVER, COAL], ...more });
 const STYLES: Record<string, Style> = {
   lost: { shape: 'lost', colours: [PAPER, RED], yaw: -0.34, pitch: 0.2, fill: 0.88, gap: 0.4 },
-  mark: { shape: 'mark', colours: [PAPER, RED], yaw: -0.46, pitch: 0.2, fill: 0.94, gap: 0.3 },
+  mark: { shape: 'mark', colours: [PAPER, RED], yaw: -0.46, pitch: 0.2, fill: 0.94, gap: 0.3, front: true },
   picture: { shape: 'picture', colours: [PAPER], relief: 0.16, fill: 1, gap: 0.05 },
   browser: on('browser', { yaw: 0.5, pitch: 0.26, fill: 0.86, gap: 0.34 }),
   phone: on('phone', { yaw: -0.55, pitch: 0.16, fill: 0.8, gap: 0.3 }),
@@ -43,6 +47,7 @@ const STYLES: Record<string, Style> = {
   sea: { shape: 'sea', colours: [PAPER, RED], pitch: 0.18 },
   portrait: { shape: 'picture', colours: [PAPER], relief: 0.2, fill: 1, gap: 0.05 },
   dot: { shape: 'dot', colours: [RED], spin: 0.25, pitch: 0.3, fill: 0.9, gap: 1 },
+  letter: { shape: 'letter', colours: [PAPER, RED], yaw: -0.42, pitch: 0.24, fill: 0.9, gap: 0.7 },
 };
 
 /** Forms in which something goes on; the shader knows them by their number. */
@@ -62,10 +67,14 @@ interface Scene {
   hole: string;
   colours: Float32Array;
   stage: HTMLElement;
+  /** What the form turns into while somebody asks for it. */
+  other: Scene | null;
   /** The stretch of the page, seen from the middle of the window, in which the form stands complete. */
   from: number;
   to: number;
 }
+
+const TAU = Math.PI * 2;
 
 const pack = (colours: Vec3[]): Float32Array => {
   const out = new Float32Array(18);
@@ -125,6 +134,16 @@ export class Stage {
   private shown = '';
   /** How far the picture under the pointer has opened. */
   private hole = 0;
+  /**
+   * A form taken by the hand: how far it is turned out of its pose, how fast it
+   * still turns, and where it comes to rest.
+   */
+  private grip = { held: false, id: -1, x: 0, y: 0, reach: 1, at: 0, yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, home: 0 };
+  /** Where a press began, to tell a click from a drag. */
+  private press = { id: -1, x: 0, y: 0 };
+  /** How far the form has become its other one, and whether it should. */
+  private changed = 0;
+  private asked = false;
   private lift = new Float32Array(6);
   private glow = new Float32Array(6);
   private marked = new Float32Array(6);
@@ -143,15 +162,14 @@ export class Stage {
 
     const layers = new Map<string, number>();
     let pictures = 0;
-    document.querySelectorAll<HTMLElement>('[data-scene]').forEach((element) => {
-      const name = element.dataset.scene!;
-      const style = STYLES[name];
-      if (!style) return;
+    const make = (element: HTMLElement, name: string | undefined): Scene | null => {
+      const style = name && STYLES[name];
+      if (!style) return null;
       const image = element.querySelector<HTMLImageElement>('img[data-sharp]');
       const key = name + (image ? pictures : '');
       if (!layers.has(key)) layers.set(key, layers.size);
       const ground = element.closest<HTMLElement>('[data-ground]')?.dataset.ground ?? 'ink';
-      this.scenes.push({
+      return {
         element,
         name,
         style,
@@ -164,18 +182,26 @@ export class Stage {
         hole: '',
         colours: pack(style.colours),
         stage: element,
+        other: null,
         from: 0,
         to: 0,
-      });
+      };
+    };
+    document.querySelectorAll<HTMLElement>('[data-scene]').forEach((element) => {
+      const scene = make(element, element.dataset.scene);
+      if (!scene) return;
+      scene.other = make(element, element.dataset.other);
+      this.scenes.push(scene);
     });
 
     this.renderer = new Renderer(gl, row, layers.size, pictures, small ? 1024 : 2048);
-    this.worker = new Worker(new URL('./shapes.worker.ts', import.meta.url), { type: 'module' });
+    this.worker = new Shapes();
     this.worker.addEventListener('message', (event: MessageEvent<Built>) => this.receive(event.data));
 
     this.resize();
     this.order(this.scenes.filter((scene) => scene.name === 'mark' || scene.name === 'sea'));
     this.order(this.scenes.filter((scene) => scene.name !== 'mark' && scene.name !== 'sea'));
+    this.order(this.scenes.flatMap((scene) => scene.other ?? []));
 
     for (const { image, picture } of this.scenes) {
       if (!image) continue;
@@ -324,6 +350,7 @@ export class Stage {
     });
     this.watcher.observe(document.body);
     window.addEventListener('pointermove', (event) => {
+      this.drag(event);
       if (event.pointerType === 'touch') return;
       this.mouse.tx = event.clientX - this.width / 2;
       this.mouse.ty = this.height / 2 - event.clientY;
@@ -331,17 +358,61 @@ export class Stage {
       this.wake();
     }, { passive: true, signal });
     window.addEventListener('pointerdown', (event) => {
-      if (this.still || (event.target as Element).closest?.('a, button, input, label')) return;
-      this.pulse = { x: event.clientX - this.width / 2, y: this.height / 2 - event.clientY, age: 0, force: 1 };
+      const target = event.target as Element;
+      if (event.button || !event.isPrimary || target.closest?.('a, button, input, label')) return;
+      this.press = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      const handle = target.closest?.<HTMLElement>('[data-turn]');
+      if (!handle) return;
+      Object.assign(this.grip, { held: true, id: event.pointerId, x: event.clientX, y: event.clientY, reach: handle.clientWidth, at: event.timeStamp, vyaw: 0, vpitch: 0 });
+      handle.setPointerCapture(event.pointerId);
+      document.documentElement.classList.add('is-turning');
       this.wake();
     }, { passive: true, signal });
+    const release = (event: PointerEvent) => {
+      const { grip, press } = this;
+      if (grip.held && event.pointerId === grip.id) {
+        grip.held = false;
+        document.documentElement.classList.remove('is-turning');
+        // Held still before letting go: no swing left.
+        if (event.timeStamp - grip.at > 90) grip.vyaw = grip.vpitch = 0;
+        grip.home = grip.yaw + grip.vyaw * 0.35;
+        this.wake();
+      }
+      // A press that went nowhere was a click: a ring runs through the blocks.
+      const click = event.type === 'pointerup' && event.pointerId === press.id && Math.hypot(event.clientX - press.x, event.clientY - press.y) < 6;
+      press.id = -1;
+      if (!click || this.still) return;
+      this.pulse = { x: event.clientX - this.width / 2, y: this.height / 2 - event.clientY, age: 0, force: 1 };
+      this.wake();
+    };
+    window.addEventListener('pointerup', release, { passive: true, signal });
+    window.addEventListener('pointercancel', release, { passive: true, signal });
     document.addEventListener('motionchange', () => this.wake(), { signal });
     this.canvas.addEventListener('webglcontextlost', () => this.onlost?.(), { signal });
+  }
+
+  /** The form follows the hand, one full width for half a turn. */
+  private drag(event: PointerEvent): void {
+    const { grip } = this;
+    if (!grip.held || event.pointerId !== grip.id) return;
+    const angle = Math.PI / Math.max(220, grip.reach);
+    const yaw = (event.clientX - grip.x) * angle;
+    const pitch = (event.clientY - grip.y) * angle * 0.7;
+    const dt = Math.max(1, event.timeStamp - grip.at) / 1000;
+    grip.yaw += yaw;
+    grip.pitch = clamp(grip.pitch + pitch, -0.9, 0.9);
+    grip.vyaw = clamp(mix(grip.vyaw, yaw / dt, 0.4), -14, 14);
+    grip.vpitch = clamp(mix(grip.vpitch, pitch / dt, 0.4), -6, 6);
+    grip.x = event.clientX;
+    grip.y = event.clientY;
+    grip.at = event.timeStamp;
+    this.wake();
   }
 
   /** Lets go of everything, so that a new stage can take over. */
   stop(): void {
     this.running = false;
+    document.documentElement.classList.remove('is-turning');
     this.ending.abort();
     this.watcher?.disconnect();
     this.worker.terminate();
@@ -363,6 +434,12 @@ export class Stage {
     if (this.still) return;
     const box = element.getBoundingClientRect();
     this.pulse = { x: box.left + box.width / 2 - this.width / 2, y: this.height / 2 - box.top - box.height / 2, age: 0, force };
+    this.wake();
+  }
+
+  /** Asks a form to be its other one for a while. */
+  change(other: boolean): void {
+    this.asked = other;
     this.wake();
   }
 
@@ -400,14 +477,19 @@ export class Stage {
     this.time += dt * smooth(this.awake);
 
     const wanted = this.wanted();
+    // Only a form that has arrived turns into its other one, and it turns back before it leaves.
+    const other = this.asked && Number.isInteger(this.place) && Math.abs(wanted - this.place) < 0.02 && this.scenes[this.place].other;
+    this.changed = still ? (other ? 1 : 0) : clamp(this.changed + (other ? dt / 0.95 : -dt / 0.8));
     if (still) {
-      this.place = Math.round(wanted);
+      const place = Math.round(wanted);
+      if (place !== this.place) this.grip.yaw = this.grip.pitch = 0;
+      this.place = place;
       this.intro = 0;
     } else if (this.intro > 0) {
       this.intro = Math.max(0, this.intro - dt / 1.9);
       this.place = this.intro;
       if (wanted > 0.5) this.intro = 0;
-    } else {
+    } else if (!this.changed) {
       // Standing still halfway looks unfinished, so the nearer form wins.
       const target = now - this.scrolled > 160 ? Math.round(wanted) : wanted;
       const gap = target - this.place;
@@ -417,12 +499,14 @@ export class Stage {
 
     this.hand(dt, now, still);
     this.weigh(dt, still);
+    this.swing(dt, still);
     this.renderer.probing = this.onframe !== null;
     this.draw(still);
     if (raw < 250) this.onframe?.(raw, performance.now() - begun, this.renderer.gpu);
 
-    // With no form in the window there is nothing to do until somebody scrolls.
-    const idle = this.shown === 'nothing' && now - this.scrolled > 400;
+    // With no form in the window there is nothing to do until somebody scrolls. Out of sight, nothing has to turn back.
+    if (this.shown === 'nothing') this.changed = 0;
+    const idle = this.shown === 'nothing' && this.place === Math.round(wanted) && now - this.scrolled > 400;
     const settled = still || idle || (this.awake === 0 && Number.isInteger(this.place));
     if (settled) this.running = false;
     else requestAnimationFrame(this.tick);
@@ -438,12 +522,27 @@ export class Stage {
     if (still) lean.x = lean.v = 0;
   }
 
+  /** Let go, a form turns on for a moment and swings back into its pose. */
+  private swing(dt: number, still: boolean): void {
+    const { grip } = this;
+    const { style } = this.scenes[Math.min(this.scenes.length - 1, Math.round(this.place))];
+    if (style.front) {
+      grip.yaw = clamp(grip.yaw, -2, 2);
+      grip.home = 0;
+    } else if (!style.spin) grip.home = Math.round(grip.home / TAU) * TAU;
+    if (grip.held || still) return;
+    grip.vyaw += ((grip.home - grip.yaw) * 9 - grip.vyaw * 4.6) * dt;
+    grip.vpitch += (-grip.pitch * 9 - grip.vpitch * 4.6) * dt;
+    grip.yaw += grip.vyaw * dt;
+    grip.pitch += grip.vpitch * dt;
+  }
+
   private hand(dt: number, now: number, still: boolean): void {
     const { mouse, pulse } = this;
     const k = follow(9, dt);
     mouse.x += (mouse.tx - mouse.x) * k;
     mouse.y += (mouse.ty - mouse.y) * k;
-    const force = !still && now - mouse.moved < 900 ? 1 : 0;
+    const force = !still && !this.grip.held && now - mouse.moved < 900 ? 1 : 0;
     mouse.force += (force - mouse.force) * follow(force ? 6 : 2.2, dt);
     pulse.age += dt;
     for (let i = 0; i < 6; i++) {
@@ -464,11 +563,15 @@ export class Stage {
     const still = this.still;
     const flat = style.shape === 'picture';
     const sway = still || flat || sea ? 0 : 1;
+    const turned = flat || sea ? { yaw: 0, pitch: 0 } : this.grip;
+    let pose = (style.yaw ?? 0) + turned.yaw;
+    // Towards the missing back it gets harder and harder.
+    if (style.front && Math.abs(pose) > 0.95) pose = Math.sign(pose) * (0.95 + 0.4 * Math.tanh((Math.abs(pose) - 0.95) / 0.4));
     const yaw =
-      (style.yaw ?? 0) +
+      pose +
       (style.spin ?? 0) * (still ? 1.4 : this.time) +
       sway * ((this.mouse.x / this.width) * 0.5 + Math.sin(this.time * 0.5) * 0.05);
-    const pitch = (style.pitch ?? 0) - sway * ((this.mouse.y / this.height) * 0.3 + this.lean.x);
+    const pitch = (style.pitch ?? 0) + turned.pitch - sway * ((this.mouse.y / this.height) * 0.3 + this.lean.x);
     return {
       layer,
       turn: turn(yaw, pitch),
@@ -491,17 +594,19 @@ export class Stage {
     };
     const low = Math.min(scenes.length - 1, Math.floor(this.place));
     const high = Math.min(scenes.length - 1, low + 1);
-    const t = this.place - low;
+    let t = this.place - low;
     const a = scenes[available(low)];
+    const other = t === 0 && this.changed > 0 && a.other && this.ready[a.other.layer] ? a.other : null;
     // In the opening the other end is the sea, or the form itself beside the window.
-    const b = this.intro > 0 ? (scenes.find((scene) => scene.name === 'sea') ?? a) : scenes[available(high)];
+    const b = other ?? (this.intro > 0 ? (scenes.find((scene) => scene.name === 'sea') ?? a) : scenes[available(high)]);
     const boxA = a.stage.getBoundingClientRect();
-    const boxB = this.intro > 0 ? this.wings(boxA, b.name === 'sea') : b.stage.getBoundingClientRect();
+    const boxB = other ? boxA : this.intro > 0 ? this.wings(boxA, b.name === 'sea') : b.stage.getBoundingClientRect();
     if (t === 0 && this.away(a, boxA)) {
       if (this.shown !== 'nothing') this.renderer.clear();
       this.shown = 'nothing';
       return;
     }
+    if (other) t = this.changed;
     const from = this.look(a, boxA);
     const to = this.look(b, boxB);
 

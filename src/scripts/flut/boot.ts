@@ -97,10 +97,26 @@ rows.forEach((row, index) => {
   row.addEventListener('pointerleave', () => stage?.mark(picked));
 });
 
-/* The address went into the clipboard: the ball in the contact section confirms it. */
-document.addEventListener('page:copied', () => {
-  const ball = document.querySelector('#end-stage');
-  if (ball) stage?.strike(ball);
+/* Reaching for the mail turns the ball in the contact section into a letter, and so does taking the address along. */
+const reasons = new Set<string>();
+const letter = (reason: string, on: boolean) => {
+  if (on) reasons.add(reason);
+  else reasons.delete(reason);
+  stage?.change(reasons.size > 0);
+};
+let posted = 0;
+const post = () => {
+  letter('sent', true);
+  clearTimeout(posted);
+  posted = window.setTimeout(() => letter('sent', false), 3200);
+};
+document.addEventListener('page:copied', post);
+document.querySelectorAll<HTMLElement>('[data-letter]').forEach((button) => {
+  button.addEventListener('pointerenter', (event) => event.pointerType === 'mouse' && letter('hand', true));
+  button.addEventListener('pointerleave', () => letter('hand', false));
+  button.addEventListener('focus', () => button.matches(':focus-visible') && letter('focus', true));
+  button.addEventListener('blur', () => letter('focus', false));
+  button.addEventListener('click', post);
 });
 
 /* The main buttons and the form next to them belong together: reaching for one stirs the other. */

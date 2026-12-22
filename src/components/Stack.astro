@@ -12,7 +12,7 @@ const usedIn = (name: string) =>
   </div>
 
   <div class="stack__cut" data-scene="stack" data-stage="#stack-stage">
-    <div class="stack__stage" id="stack-stage"></div>
+    <div class="stack__stage" id="stack-stage" data-turn></div>
     <div class="over">
       <fieldset class="stack__pick" data-glide>
         <legend class="visually-hidden">Technologien nach Projekt hervorheben</legend>
@@ -48,6 +48,8 @@ const usedIn = (name: string) =>
   }
 
   .stack__pick span {
+    position: relative;
+    z-index: 2;
     display: block;
     padding: 0.75em 1.1em;
     border: 1px solid color-mix(in srgb, var(--ink) 30%, var(--ground));
@@ -62,6 +64,7 @@ const usedIn = (name: string) =>
   /* One dark plate that slides below the names. Without script each name brings its own. */
   .stack__pick i {
     position: absolute;
+    z-index: 1;
     top: 0;
     left: 0;
     width: var(--glide-w, 0);
@@ -72,8 +75,11 @@ const usedIn = (name: string) =>
     transition: translate 460ms var(--ease-out), width 460ms var(--ease-out);
   }
 
+  /* A ground of their own: on phones the model's shadow would make them look switched off. */
   .stack__pick label {
     position: relative;
+    border-radius: var(--corner);
+    background: var(--ground);
   }
 
   .stack__pick:has(> i.is-placed) input:checked + span {
