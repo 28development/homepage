@@ -1,0 +1,152 @@
+---
+import { site, plain } from '../content/site';
+const { stack, projects } = site;
+/** Which projects list a technology. */
+const usedIn = (name: string) =>
+  projects.items.filter((project) => project.stack.some((item) => plain(item) === name)).map((project) => project.id);
+---
+<section class="stack sheet g-stone" id="technologien" data-ground="stone" aria-labelledby="stack-title" data-stack>
+  <div class="opening over">
+    <h2 class="head" id="stack-title">{stack.heading}</h2>
+    <p class="lead soft">{stack.intro}</p>
+  </div>
+
+  <div class="stack__cut" data-scene="stack" data-stage="#stack-stage">
+    <div class="stack__stage" id="stack-stage"></div>
+    <div class="over">
+      <fieldset class="stack__pick">
+        <legend class="visually-hidden">Technologien nach Projekt hervorheben</legend>
+        {[{ id: '', title: stack.all }, ...projects.items].map((project, index) => (
+          <label>
+            <input class="visually-hidden" type="radio" name="projekt" value={project.id} checked={index === 0} />
+            <span>{project.title}</span>
+          </label>
+        ))}
+      </fieldset>
+      <ol class="stack__layers">
+        {stack.layers.map((layer, index) => (
+          <li class="stack__layer" data-layer={index}>
+            <h3>{layer.label}</h3>
+            <ul>{layer.items.map((name) => <li data-in={usedIn(name).join(' ')}>{name}</li>)}</ul>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .stack__pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 24px;
+    padding: 0;
+    border: 0;
+  }
+
+  .stack__pick span {
+    display: block;
+    padding: 0.75em 1.1em;
+    border: 1px solid color-mix(in srgb, var(--ink) 30%, var(--ground));
+    border-radius: var(--corner);
+    font-size: var(--size-small);
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 200ms, color 200ms, border-color 200ms;
+  }
+
+  .stack__pick label:hover span {
+    border-color: var(--ink);
+  }
+
+  .stack__pick input:checked + span {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: #ffffff;
+  }
+
+  .stack__pick input:focus-visible + span {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .stack__cut {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+    align-items: center;
+    margin-top: clamp(32px, 4vw, 64px);
+  }
+
+  .stack__stage {
+    height: min(80svh, 760px);
+  }
+
+  :global(html.no-gl) .stack__cut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global(html.no-gl) .stack__stage {
+    display: none;
+  }
+
+  .stack__layer {
+    display: grid;
+    grid-template-columns: 11.5em minmax(0, 1fr);
+    gap: 4px 20px;
+    padding-block: 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .stack__layer:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stack__layer h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
+  }
+
+  .stack__layer ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .stack__layer ul li {
+    position: relative;
+    transition: color 260ms;
+  }
+
+  .stack[data-picked] .stack__layer ul li:not(.is-used) {
+    color: color-mix(in srgb, var(--soft) 88%, var(--ground));
+  }
+
+  .stack__layer ul li.is-used {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--red);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+  }
+
+  @media (max-width: 1240px) {
+    .stack__layer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .stack__cut {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stack__stage {
+      height: 96vw;
+    }
+  }
+</style>

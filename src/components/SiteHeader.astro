@@ -1,130 +1,180 @@
 ---
-/** The brand in the header is the primary logo: the UT mark and the name. Files in /brand. */
 import { site } from '../content/site';
+import Mark from './Mark.astro';
+interface Props {
+  /** On pages other than the homepage the links lead back to it. */
+  base?: string;
+  ground?: 'stone' | 'white' | 'ink';
+}
+const { base = '', ground = 'stone' } = Astro.props;
 ---
-<header class="site-header" data-header>
-  <a class="site-header__brand" href="#top" aria-label={`${site.name.full}, zum Seitenanfang`}>
-    <svg class="site-header__mark" viewBox="6 12 92 76" width="36" height="30" aria-hidden="true">
-      <path fill="currentColor" d="M6 12H24V55A15 15 0 0 0 54 55V30H36V12H90V30H72V55A33 33 0 0 1 6 55Z" />
-      <circle class="site-header__dot" cx="88" cy="78" r="10" />
-    </svg>
+<header class={`bar g-${ground}`} data-bar>
+  <a class="bar__brand" href={base || '#top'} aria-label={`${site.name.full}, zum Seitenanfang`}>
+    <Mark class="bar__mark" />
     <span>{site.name.full}</span>
   </a>
-  <nav class="site-header__nav" aria-label="Hauptnavigation">
-    <ul>
-      {site.nav.map((item) => (
-        <li><a class="site-header__link" href={item.href}>{item.label}</a></li>
-      ))}
-    </ul>
+  <nav class="bar__nav" aria-label="Hauptnavigation">
+    <ul>{site.nav.map((item) => <li><a href={`${base}${item.href}`}>{item.label}</a></li>)}</ul>
   </nav>
+  <button class="bar__open" type="button" popovertarget="menu">Menü</button>
 </header>
 
+<div class="menu g-ink" id="menu" popover data-menu>
+  <button class="bar__open menu__close" type="button" popovertarget="menu" popovertargetaction="hide">Schließen</button>
+  <nav aria-label="Menü">
+    <ul>{site.nav.map((item) => <li><a href={`${base}${item.href}`}>{item.label}</a></li>)}</ul>
+  </nav>
+</div>
+
 <style>
-  .site-header {
+  .bar {
+    --mark-dot: var(--red);
     position: fixed;
-    inset: var(--inset) var(--inset) auto var(--inset);
+    inset: 0 0 auto;
     z-index: 50;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: var(--gutter);
-    padding: calc(var(--pad) - 6px) var(--pad);
-    color: var(--ink);
-    opacity: var(--header-fade, 1);
+    justify-content: space-between;
+    gap: 24px;
+    height: var(--bar);
+    padding-inline: var(--edge);
+    border-bottom: 1px solid transparent;
+    color: var(--read);
+    transition: translate 420ms var(--ease-out), background-color 240ms, border-color 240ms, color 240ms;
   }
 
-  .site-header.is-pinned {
-    opacity: 1;
+  /* Once the page moves beneath it, the bar gets a ground of its own. */
+  .bar.is-on {
+    border-color: var(--line);
+    background: var(--ground);
   }
 
-  .site-header__brand {
+  /* Out of the way while reading down, back on the first move up. */
+  .bar.is-away:not(:focus-within) {
+    translate: 0 -110%;
+  }
+
+  .bar__brand {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    min-height: 32px;
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: -0.045em;
-    line-height: 1;
+    gap: 12px;
+    min-height: 44px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
-  .site-header__mark {
-    flex: none;
+  .bar__brand :global(.bar__mark) {
+    width: 36px;
+    height: 30px;
   }
 
-  .site-header__dot {
-    fill: var(--accent);
-  }
-
-  .site-header ul {
+  .bar__nav ul {
     display: flex;
-    gap: clamp(14px, 2vw, 30px);
+    gap: clamp(2px, 0.6vw, 10px);
+    margin-right: -0.75em;
   }
 
-  .site-header__link {
+  .bar__nav a {
     position: relative;
     display: block;
-    padding: 6px 0;
-    font-size: 15px;
+    padding: 0.75em;
+    font-size: var(--size-small);
     font-weight: 500;
+    line-height: 1.2;
   }
 
-  .site-header__link::after {
+  /* The dot of the logo marks where you are. */
+  .bar__nav a::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 2px;
-    height: 2px;
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: right center;
-    transition: transform 360ms var(--ease-out);
+    left: 50%;
+    bottom: 0.1em;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: var(--red);
+    scale: 0;
+    transition: scale 260ms var(--ease-out);
   }
 
-  .site-header__link:hover::after,
-  .site-header__link:focus-visible::after {
-    transform: scaleX(1);
-    transform-origin: left center;
+  .bar__nav a:hover::after,
+  .bar__nav a[aria-current]::after {
+    scale: 1;
   }
 
-  /* On the way back up the page the header returns as a floating bar. */
-  .site-header.is-pinned {
+  .bar__open {
+    display: none;
+    min-height: 44px;
+    padding: 0.5em 1.1em;
+    border: 0;
+    border-radius: var(--corner);
+    background: var(--key);
+    color: var(--key-type);
+    font-size: var(--size-small);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (max-width: 1000px) {
+    .bar__nav {
+      display: none;
+    }
+    .bar__open {
+      display: block;
+    }
+  }
+
+  .menu {
     position: fixed;
-    inset: var(--inset) var(--inset) auto var(--inset);
-    padding-block: 10px;
-    border-radius: 999px;
-    background: var(--bg);
-    transform: translateY(-160%);
-    transition: transform 460ms var(--ease-out);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: calc(var(--bar) + 4vh) var(--edge) var(--edge);
+    border: 0;
+    background: var(--ground);
+    color: var(--read);
+    clip-path: inset(0 0 100%);
+    transition: clip-path 420ms var(--ease-out), display 420ms allow-discrete, overlay 420ms allow-discrete;
   }
 
-  .site-header.is-pinned.is-shown {
-    transform: none;
+  .menu:popover-open {
+    clip-path: inset(0);
   }
 
-  html[data-motion='reduced'] .site-header.is-pinned {
+  @starting-style {
+    .menu:popover-open {
+      clip-path: inset(0 0 100%);
+    }
+  }
+
+  .menu__close {
+    display: block;
+    position: absolute;
+    top: calc((var(--bar) - 44px) / 2);
+    right: var(--edge);
+  }
+
+  .menu nav li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .menu nav a {
+    display: block;
+    padding-block: 0.5em;
+    font-family: var(--font-display);
+    font-size: clamp(1.7rem, 7vw, 2.5rem);
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 1.2;
+  }
+
+  :global(html[data-motion='reduced']) .menu,
+  :global(html[data-motion='reduced']) .bar {
     transition: none;
-  }
-
-  @media (max-width: 640px) {
-    .site-header__brand span {
-      display: none;
-    }
-    .site-header ul {
-      gap: 14px;
-    }
-    .site-header__link {
-      font-size: 14px;
-    }
-  }
-
-  @media (max-width: 480px) {
-    .site-header {
-      justify-content: center;
-    }
-    .site-header__brand {
-      display: none;
-    }
   }
 </style>

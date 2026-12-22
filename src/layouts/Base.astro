@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
-import fontUrl from '@fontsource-variable/tiktok-sans/files/tiktok-sans-latin-wdth-normal.woff2?url';
+import displayFont from '../assets/fonts/stack-sans-notch.woff2?url';
+import textFont from '../assets/fonts/stack-sans-text.woff2?url';
 import { site } from '../content/site';
 
 interface Props {
@@ -23,7 +24,7 @@ const person = {
 };
 ---
 <!doctype html>
-<html lang={site.lang} data-motion="full">
+<html lang={site.lang} data-motion="full" class="no-gl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -32,30 +33,33 @@ const person = {
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex, follow" />}
     <meta name="author" content={site.name.full} />
-    <meta name="theme-color" content="#17171b" />
+    <meta name="theme-color" content="#e3e6ea" />
     <meta property="og:type" content="profile" />
     <meta property="og:locale" content={site.locale} />
     <meta property="og:site_name" content={site.name.full} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={new URL('/og.jpg', Astro.site ?? site.url).href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Das UT-Logo als weißes 3D-Modell neben der Zeile: Ich entwickle digitale Produkte, von der Architektur bis zum Betrieb." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="font" type="font/woff2" href={fontUrl} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={displayFont} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={textFont} crossorigin />
     <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
     <script is:inline>
       (function () {
         var root = document.documentElement;
         root.classList.add('js');
+        // "no-gl" is the state without script; whether WebGL really works shows when it starts.
+        if (window.WebGL2RenderingContext) root.classList.remove('no-gl');
         var stored = null;
         try { stored = localStorage.getItem('motion'); } catch (e) {}
         var query = window.matchMedia('(prefers-reduced-motion: reduce)');
         root.dataset.motion = stored || (query.matches ? 'reduced' : 'full');
-        // If the page script never arrives, nothing may stay hidden.
-        setTimeout(function () {
-          if (!window.__revealReady) root.classList.remove('js');
-        }, 4000);
       })();
     </script>
   </head>
@@ -63,8 +67,7 @@ const person = {
     <a class="skip" href="#inhalt">Zum Inhalt springen</a>
     <slot />
     <script>
-      import '../scripts/motion.ts';
-      import '../scripts/flow/boot.ts';
+      import '../scripts/page.ts';
     </script>
   </body>
 </html>

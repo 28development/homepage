@@ -13,8 +13,6 @@
     "deploy": "astro build && wrangler deploy"
   },
   "dependencies": {
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource-variable/tiktok-sans": "^5.3.0",
     "astro": "^7.4.8"
   },
   "devDependencies": {

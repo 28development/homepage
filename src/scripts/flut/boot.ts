@@ -1,0 +1,45 @@
+/** Starts the 3D world if the browser has a real graphics card for it; otherwise the page stays as printed. */
+import { Stage } from './stage';
+
+const root = document.documentElement;
+const canvas = document.querySelector<HTMLCanvasElement>('[data-flut]');
+
+/** What the page is doing right now, for whoever wants to show it. */
+const report = (detail: { fps: number; blocks: number; calls: number }) =>
+  document.dispatchEvent(new CustomEvent('flut:measure', { detail }));
+
+function start(): void {
+  if (!canvas) return;
+  const gl = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: true,
+  });
+  if (!gl) return void root.classList.add('no-gl');
+  try {
+    const stage = new Stage(canvas, gl);
+    stage.onmeasure = report;
+    plates(stage);
+  } catch (error) {
+    console.error(error);
+    root.classList.remove('gl');
+    root.classList.add('no-gl');
+  }
+}
+
+/** The stack: a project or a row under the pointer pulls out the plates it belongs to. */
+function plates(stage: Stage): void {
+  const section = document.querySelector<HTMLElement>('[data-stack]');
+  if (!section) return;
+  const rows = [...section.querySelectorAll<HTMLElement>('[data-layer]')];
+  let picked: number[] = rows.map(() => 0);
+  document.addEventListener('stack:pick', (event) => stage.mark((picked = (event as CustomEvent<number[]>).detail)));
+  rows.forEach((row, index) => {
+    row.addEventListener('pointerenter', () => stage.mark(rows.map((_, i) => (i === index ? 1 : 0))));
+    row.addEventListener('pointerleave', () => stage.mark(picked));
+  });
+}
+
+start();

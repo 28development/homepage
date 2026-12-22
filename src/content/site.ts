@@ -19,9 +19,7 @@ export const plain = (value: Text): string => (isTodo(value) ? value.todo : valu
 export interface Project {
   /** Stable id, used for anchors. */
   id: string;
-  title: Text;
-  /** The name as it stands in the preview, with the stream running around it. */
-  monogram: string;
+  title: string;
   year: Text;
   summary: Text;
   contribution: Text;
@@ -38,9 +36,19 @@ export interface Station {
   place: Text;
 }
 
-export interface SkillGroup {
+export interface Service {
+  /** Which form the blocks take for it, see src/scripts/flut/shapes.ts. */
+  shape: 'browser' | 'phone' | 'servers' | 'agents' | 'knot';
+  title: string;
+  text: string;
+  stack: string[];
+  /** Where it is in use. */
+  reference: string;
+}
+
+export interface StackLayer {
   label: string;
-  items: Text[];
+  items: string[];
 }
 
 const linkedin = 'https://www.linkedin.com/in/umut-tufanoglu-15ab15149/';
@@ -68,8 +76,10 @@ export const site = {
 
   nav: [
     { label: 'Projekte', href: '#projekte' },
-    { label: 'Über mich', href: '#ueber-mich' },
+    { label: 'Leistungen', href: '#leistungen' },
+    { label: 'Technologien', href: '#technologien' },
     { label: 'Erfahrung', href: '#erfahrung' },
+    { label: 'Über mich', href: '#ueber-mich' },
     { label: 'Kontakt', href: '#kontakt' },
   ],
 
@@ -80,46 +90,85 @@ export const site = {
   },
 
   hero: {
-    lead: 'Digital Solutions Architect aus Schwerte an der Ruhr. Ich baue digitale Produkte, bei denen Technik und Gestaltung zusammengehören.',
-    tag: 'Full-Stack seit 2014',
-    /** First year in the job, taken from LinkedIn. The hero counts the years from it. */
-    since: 2014,
-    coordinates: '51.44° N · 7.57° E',
+    heading: 'Ich entwickle digitale Produkte, von der Architektur bis zum Betrieb.',
+    lead: 'Umut Tufanoglu, Digital Solutions Architect bei GSVI in Bochum. Full-Stack-Entwickler seit 2014 mit Schwerpunkt auf Web-Plattformen, mobilen Apps und Backend-Systemen.',
     primary: { label: 'Projekte ansehen', href: '#projekte' },
     secondary: { label: 'Kontakt aufnehmen', href: '#kontakt' },
-    /** Draft line built on the surname: tufan is Turkish for flood. */
-    note: 'Tufan heißt Flut. Meine Arbeit ist, ihr eine Form zu geben.',
-    place: 'Bei GSVI in Bochum',
+  },
+
+  services: {
+    heading: 'Leistungen',
+    intro: 'Ich übernehme ein Produkt vollständig oder einzelne Teile davon.',
+    items: [
+      {
+        shape: 'browser',
+        title: 'Web-Plattformen',
+        text: 'Websites und Webanwendungen mit CMS, Nutzerkonten und Dashboards, ausgelegt auf kurze Ladezeiten und einfache redaktionelle Pflege.',
+        stack: ['Next.js', 'React', 'Laravel', 'Payload CMS'],
+        reference: 'Akafö: Website, CMS und Dashboard für Studierende',
+      },
+      {
+        shape: 'phone',
+        title: 'Mobile Apps',
+        text: 'Apps für iOS und Android, plattformübergreifend mit Flutter oder nativ mit Swift, angebunden an dasselbe Backend wie die Webanwendung.',
+        stack: ['Flutter', 'Swift'],
+        reference: 'Akafö-App mit Flutter, TossPost für iOS mit Swift',
+      },
+      {
+        shape: 'servers',
+        title: 'Backend und Architektur',
+        text: 'Systemarchitektur, Datenmodelle, Schnittstellen und Echtzeit-Kommunikation, von der Planung bis zur Umsetzung.',
+        stack: ['Laravel', 'NestJS', 'GraphQL', 'PostgreSQL', 'WebRTC'],
+        reference: 'TossPost: Mail-Empfang, öffentliche REST-API und Echtzeit-Postfach',
+      },
+      {
+        shape: 'agents',
+        title: 'KI-Integration',
+        text: 'KI-Agenten und MCP-Server, die mit bestehenden Systemen arbeiten, einschließlich der Orchestrierung mehrerer Agenten.',
+        stack: ['MCP', 'TypeScript', 'Laravel'],
+        reference: 'TossPost: MCP-Server, über den KI-Agenten Postfächer nutzen',
+      },
+      {
+        shape: 'knot',
+        title: '3D und Animation',
+        text: 'Interaktive 3D-Darstellungen und Animationen im Browser, die auch auf mobilen Geräten flüssig laufen.',
+        stack: ['WebGL', 'Three.js', 'GSAP'],
+        reference: 'Invite Studio: animierte Einladungen mit 3D-Effekten',
+      },
+    ] satisfies Service[] as Service[],
+  },
+
+  performance: {
+    heading: 'Performance dieser Website',
+    text: 'Die Seite wird statisch ausgeliefert und lädt kein JavaScript-Framework. Die 3D-Darstellung läuft auf einem eigens entwickelten WebGL-Renderer. Alle Werte werden live in diesem Browser gemessen.',
   },
 
   projects: {
     heading: 'Ausgewählte Projekte',
-    notice: 'Gestrichelt umrandet ist, was noch fehlt.',
+    intro: 'Drei Produkte im laufenden Betrieb, zwei davon vollständig in Eigenregie entwickelt.',
     items: [
       {
         id: 'tosspost',
         title: 'TossPost',
-        monogram: 'TossPost',
-        year: 'seit 2025',
+        year: 'Seit 2025',
         summary:
-          'Wegwerf-E-Mail, die von selbst verschwindet: eine Empfangsadresse ohne Anmeldung, die sich nach Ablauf mitsamt Nachrichten löscht. Bestätigungscodes werden erkannt, Tracking-Pixel blockiert, das Postfach wandert per QR-Code aufs Handy.',
+          'Dienst für temporäre E-Mail-Adressen ohne Anmeldung. Adresse und Nachrichten werden nach Ablauf automatisch gelöscht. Bestätigungscodes werden erkannt, Tracking-Pixel blockiert, und das Postfach lässt sich per QR-Code auf das Smartphone übertragen.',
         /** The repository has a single author. */
         contribution:
-          'Mein eigenes Produkt, allein konzipiert, gestaltet und gebaut: Web-App, Mail-Empfang, REST-API, MCP-Server für KI-Agenten und iOS-App.',
+          'Eigenes Produkt. Konzept, Gestaltung und Entwicklung von Web-App, Mail-Empfang, REST-API, MCP-Server und iOS-App.',
         /** From the repository's composer.json, package.json and ios folder. */
-        stack: ['Laravel', 'Inertia', 'React', 'TypeScript', 'Tailwind CSS', 'Laravel Reverb', 'Swift'],
+        stack: ['Laravel', 'Inertia', 'React', 'TypeScript', 'Tailwind CSS', 'Laravel Reverb', 'MCP', 'Swift'],
         result: 'Live unter tosspost.com, mit öffentlicher API und DNS-Werkzeugen',
         href: 'https://tosspost.com',
       },
       {
         id: 'akafoe',
         title: 'Akafö',
-        monogram: 'Akafö',
-        year: 'seit 2024',
+        year: 'Seit 2024',
         summary:
-          'Die digitale Plattform des Akafö, des Studierendenwerks für die Bochumer Hochschulen und die Westfälische Hochschule: Website mit Gastronomie, Studienfinanzierung, Wohnen und Events, dazu ein persönliches Dashboard und eine App für Studierende.',
+          'Digitale Plattform des Studierendenwerks für die Bochumer Hochschulen und die Westfälische Hochschule. Sie umfasst die Website mit Gastronomie, Studienfinanzierung, Wohnen und Events, ein persönliches Dashboard und eine App für Studierende.',
         contribution:
-          'IT-Lead für das gesamte Projekt bei GSVI: Architektur, Backend, Server, Frontend und Mobile-App liegen bei mir.',
+          'IT-Lead für das gesamte Projekt bei GSVI. Verantwortlich für Architektur, Backend, Server, Frontend und Mobile-App.',
         /** From the repositories of the website, the CMS, the platform and the app. */
         stack: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Payload CMS', 'PostgreSQL', 'Laravel', 'Flutter'],
         result: 'Live unter akafoe.de',
@@ -128,11 +177,10 @@ export const site = {
       {
         id: 'invite-studio',
         title: 'Invite Studio',
-        monogram: 'Invite Studio',
-        year: 'seit 2026',
+        year: 'Seit 2026',
         summary:
-          'Digitale Einladungen mit Online-Zusage für Henna-Abende, Verlobungen, Hochzeiten und Geburtstage: animierte Vorlagen mit 3D-Effekten, ein privater Link und Zusagen, die direkt bei den Gastgebern ankommen.',
-        contribution: 'Mein eigenes Produkt, komplett allein umgesetzt: Konzept, Gestaltung, Entwicklung und Betrieb.',
+          'Plattform für digitale Einladungen zu Hochzeiten, Verlobungen, Henna-Abenden und Geburtstagen. Gastgeber wählen eine animierte Vorlage mit 3D-Effekten, verschicken einen privaten Link und erhalten die Zusagen online.',
+        contribution: 'Eigenes Produkt. Konzept, Gestaltung, Entwicklung und Betrieb.',
         /** From the repository's composer.json and package.json. */
         stack: ['Laravel', 'Inertia', 'React', 'TypeScript', 'Tailwind CSS', 'GSAP', 'Three.js', 'Stripe'],
         result: 'Live unter invitestudio.de, auf Deutsch, Türkisch und Englisch',
@@ -141,68 +189,63 @@ export const site = {
     ] satisfies Project[] as Project[],
   },
 
+  stack: {
+    heading: 'Technologien',
+    intro: 'Geordnet nach Schichten, vom Frontend bis zur Datenhaltung. Die Auswahl zeigt, was in welchem Projekt im Einsatz ist.',
+    all: 'Alle',
+    /** Top to bottom, from the surface to the ground. Which project uses what follows from the projects' own lists. */
+    layers: [
+      { label: 'Frontend', items: ['TypeScript', 'JavaScript', 'React', 'Next.js', 'Vue.js', 'Angular', 'Inertia', 'Tailwind CSS'] },
+      { label: '3D und Animation', items: ['WebGL', 'Three.js', 'GSAP'] },
+      { label: 'Mobile', items: ['Flutter', 'Swift'] },
+      { label: 'Echtzeit und KI', items: ['WebRTC', 'Socket.IO', 'Laravel Reverb', 'MCP'] },
+      { label: 'Backend und Schnittstellen', items: ['PHP', 'Laravel', 'NestJS', 'Express.js', 'GraphQL', 'Apollo GraphQL', 'Stripe'] },
+      { label: 'Daten und CMS', items: ['PostgreSQL', 'MongoDB', 'Prisma', 'Payload CMS'] },
+    ] satisfies StackLayer[] as StackLayer[],
+  },
+
   about: {
     heading: 'Über mich',
     paragraphs: [
-      'Ich programmiere seit über zehn Jahren beruflich. In dieser Zeit habe ich in mehreren Unternehmen gearbeitet und Produkte in jeder Größe gebaut, vom kleinen Werkzeug bis zur großen Plattform.',
-      'Heute bin ich bei GSVI in Bochum und leite als Lead die Entwicklung für das Akafö: Architektur, Backend, Server, Frontend und Mobile-App laufen bei mir zusammen.',
-      'Gerade beschäftigt mich vor allem KI-Orchestrierung: mehrere Agenten so zu führen, dass am Ende verlässliche Software herauskommt und nicht nur schneller Code.',
-      'Den Ausgleich hole ich mir im Sport, am liebsten im Kampfsport.',
+      'Seit 2014 arbeite ich als Full-Stack-Entwickler. In dieser Zeit habe ich in sieben Unternehmen Software entwickelt, vom kleinen Werkzeug bis zur großen Plattform.',
+      'Bei GSVI in Bochum leite ich die Entwicklung der digitalen Plattform für das Akafö. Architektur, Backend, Server, Frontend und Mobile-App liegen in meiner Verantwortung.',
+      'Mein aktueller Schwerpunkt ist KI-Orchestrierung: der koordinierte Einsatz mehrerer KI-Agenten in der Softwareentwicklung, mit verlässlicher Software als Ergebnis.',
+    ],
+    principlesLabel: 'Arbeitsweise',
+    principles: [
+      'Anforderungen vor der Umsetzung klären',
+      'Sorgfalt in Gestaltung und Code',
+      'Kurze Ladezeiten, ruhige Animationen',
+      'Verständlicher Code, den andere übernehmen können',
     ],
     facts: [
+      { label: 'Position', value: 'Digital Solutions Architect' },
+      { label: 'Unternehmen', value: 'GSVI Gregor & Strozik Visual Identity, Bochum' },
       { label: 'Standort', value: 'Schwerte an der Ruhr' },
-      { label: 'Aktuell', value: 'GSVI Gregor & Strozik Visual Identity, Bochum' },
-      { label: 'Abschluss', value: 'Computer Science Expert, Software Development · Robert-Bosch-Berufskolleg, 2014–2017' },
-      { label: 'Im Beruf', value: 'Seit 2014 als Full-Stack-Entwickler' },
-    ],
-    lists: [
-      {
-        label: 'Arbeitsweise',
-        /** Draft principles, derived from the brief. Adjust freely. */
-        items: [
-          'Erst verstehen, dann bauen',
-          'Details sind kein Extra',
-          'Schnell laden, ruhig bewegen',
-          'Code, den andere gern übernehmen',
-        ] as Text[],
-      },
-      {
-        label: 'Interessen',
-        items: ['Boxen', 'Muay Thai', 'Fitness', 'Schwimmen'] as Text[],
-      },
+      { label: 'Interessen', value: 'Boxen, Muay Thai, Fitness, Schwimmen' },
     ],
   },
 
   experience: {
-    heading: 'Erfahrung und Fähigkeiten',
-    stationsLabel: 'Stationen',
-    skillsLabel: 'Fähigkeiten',
+    heading: 'Berufserfahrung',
     /** Taken from LinkedIn. */
     stations: [
-      { period: 'seit 2024', role: 'Digital Solutions Architect', organisation: 'GSVI Gregor & Strozik Visual Identity', place: 'Bochum' },
+      { period: 'Seit 2024', role: 'Digital Solutions Architect', organisation: 'GSVI Gregor & Strozik Visual Identity', place: 'Bochum' },
       { period: '2023–2024', role: 'Full-Stack Developer', organisation: 'Flixcheck', place: 'Essen' },
       { period: '2022–2023', role: 'Full Stack Engineer', organisation: 'Pflegia', place: 'Berlin, remote' },
       { period: '2021–2022', role: 'Software-Entwickler', organisation: 'adesso SE', place: 'Dortmund' },
       { period: '2020–2021', role: 'Full-Stack Developer', organisation: 'newcubator GmbH', place: 'Dortmund' },
       { period: '2019–2020', role: 'Full-Stack-Entwickler', organisation: 'Global IoT GmbH', place: '' },
       { period: '2014–2019', role: 'Full-Stack-Entwickler', organisation: 'blueBOX GmbH', place: 'Castrop-Rauxel' },
-      { period: '2014–2017', role: 'Computer Science Expert, Software Development', organisation: 'Robert-Bosch-Berufskolleg', place: 'Dortmund' },
     ] satisfies Station[] as Station[],
-    skills: [
-      { label: 'Sprachen', items: ['TypeScript', 'JavaScript', 'PHP'] },
-      { label: 'Frontend', items: ['React', 'Next.js', 'Vue.js', 'Angular'] },
-      { label: 'Backend', items: ['NestJS', 'Express.js', 'Laravel', 'GraphQL', 'Apollo GraphQL'] },
-      { label: 'Daten', items: ['Prisma', 'MongoDB'] },
-      { label: 'Echtzeit', items: ['WebRTC', 'Socket.IO'] },
-      { label: 'Arbeitsweise', items: ['Projektmanagement', 'Methoden der Software-Entwicklung', 'Kontinuierliche Verbesserung', 'Recherche', 'Englisch'] },
-    ] satisfies SkillGroup[] as SkillGroup[],
+    educationLabel: 'Ausbildung',
+    education: { period: '2014–2017', role: 'Computer Science Expert, Software Development', organisation: 'Robert-Bosch-Berufskolleg', place: 'Dortmund' } satisfies Station as Station,
   },
 
   contact: {
-    heading: 'Lass uns sprechen',
-    invitation:
-      'Ob Projekt, feste Stelle oder eine kurze Frage: Ich freue mich über deine Nachricht.',
-    greeting: 'Schreib mir',
+    heading: 'Kontakt',
+    invitation: 'Projektanfragen, Stellenangebote und fachliche Fragen beantworte ich persönlich.',
+    subject: 'Anfrage über die Website',
   },
 
   legal: {

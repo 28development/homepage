@@ -1,0 +1,103 @@
+---
+import { site } from '../content/site';
+const { services } = site;
+---
+<section class="offer sheet g-stone" id="leistungen" data-ground="stone" aria-labelledby="offer-title">
+  <div class="opening over">
+    <h2 class="head" id="offer-title">{services.heading}</h2>
+    <p class="lead soft">{services.intro}</p>
+  </div>
+
+  <div class="offer__body">
+    <ul class="offer__list">
+      {services.items.map((item) => (
+        <li class="offer__item" data-scene={item.shape} data-stage="#offer-stage">
+          <div class="offer__inline" data-stage-inline></div>
+          <div class="offer__text over">
+            <h3 class="title">{item.title}</h3>
+            <p>{item.text}</p>
+            <dl class="facts">
+              <div><dt>Technologien</dt><dd>{item.stack.join(', ')}</dd></div>
+              <div><dt>Referenz</dt><dd>{item.reference}</dd></div>
+            </dl>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <div class="offer__side"><div class="offer__stage" id="offer-stage"></div></div>
+  </div>
+</section>
+
+<style>
+  .offer {
+    padding-bottom: 0;
+  }
+
+  .offer__body {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--gap);
+  }
+
+  .offer__item {
+    display: grid;
+    align-items: center;
+    min-height: 84svh;
+  }
+
+  .offer__text {
+    display: grid;
+    gap: 18px;
+    max-width: 34rem;
+  }
+
+  .offer__text .facts {
+    margin-top: 6px;
+  }
+
+  .offer__stage {
+    position: sticky;
+    top: 10svh;
+    height: 80svh;
+  }
+
+  .offer__inline {
+    display: none;
+  }
+
+  :global(html.no-gl) .offer__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global(html.no-gl) .offer__item {
+    min-height: 0;
+    padding-top: var(--room);
+  }
+  :global(html.no-gl) .offer__side {
+    display: none;
+  }
+
+  @media (max-width: 860px) {
+    .offer__body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .offer__side {
+      display: none;
+    }
+    .offer__item {
+      align-content: center;
+      min-height: 0;
+      padding-top: 56px;
+    }
+    .offer__text {
+      max-width: none;
+    }
+    .offer__inline {
+      display: block;
+      height: min(76vw, 44svh);
+      margin-bottom: 20px;
+    }
+    :global(html.no-gl) .offer__inline {
+      display: none;
+    }
+  }
+</style>

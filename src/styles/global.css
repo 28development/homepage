@@ -1,94 +1,110 @@
 /* ------------------------------------------------------------------
-   Fonts, self-hosted.
-   TikTok Sans (variable) for everything that is read; JetBrains Mono for
-   the small technical labels.
+   Font, self-hosted and cut down to the glyphs and axes in use.
    ------------------------------------------------------------------ */
 @font-face {
-  font-family: 'TikTok Sans Variable';
+  font-family: 'Stack Sans Notch';
   font-style: normal;
   font-display: swap;
-  font-weight: 300 900;
-  font-stretch: 75% 150%;
-  src: url('@fontsource-variable/tiktok-sans/files/tiktok-sans-latin-wdth-normal.woff2')
-    format('woff2-variations');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'TikTok Sans Variable';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 300 900;
-  font-stretch: 75% 150%;
-  src: url('@fontsource-variable/tiktok-sans/files/tiktok-sans-latin-ext-wdth-normal.woff2')
-    format('woff2-variations');
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+  font-weight: 500 700;
+  src: url('../assets/fonts/stack-sans-notch.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'JetBrains Mono Variable';
+  font-family: 'Stack Sans Text';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 800;
-  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
-    format('woff2-variations');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-weight: 400 700;
+  src: url('../assets/fonts/stack-sans-text.woff2') format('woff2');
+}
+
+/* Arial, stretched to the measured widths of the two faces, so that nothing moves when they arrive. */
+@font-face {
+  font-family: 'Text Fallback';
+  src: local('Arial');
+  size-adjust: 109.4%;
+  ascent-override: 91.4%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Display Fallback';
+  src: local('Arial Bold'), local('Arial');
+  size-adjust: 98%;
+  ascent-override: 102%;
+  descent-override: 30.6%;
+  line-gap-override: 0%;
 }
 
 /* ------------------------------------------------------------------
-   Tokens
-   Colour follows the 60 / 30 / 10 rule:
-   60 % Butter Yellow (the ground), 30 % Ink Black (type and whole
-   fields), 10 % Lipstick Red (the one loud thing).
+   Tokens. The page is lit like an architectural model: pale stone, white
+   material, ink for type. Red belongs to the dot of the logo and to what
+   is active, nothing else.
    ------------------------------------------------------------------ */
 :root {
-  --bg: #f1e08c;
-  --surface: #e8d477;
-  --ink: #17171b;
-  --muted: #58512f;
+  --stone: #e3e6ea;
+  --white: #fafbfc;
+  --ink: #14171c;
+  --red: #e8173a;
 
-  /* The inverted field: ink ground, butter type. */
-  --field: #17171b;
-  --field-surface: #222227;
-  --field-ink: #f1e08c;
-  --field-muted: #b5ac80;
+  --font: 'Stack Sans Text', 'Text Fallback', system-ui, sans-serif;
+  /* Headlines: the notched cut, its joints open like the seams of a model. Only from 27px up,
+     below that the notches look like flaws. */
+  --font-display: 'Stack Sans Notch', 'Display Fallback', system-ui, sans-serif;
 
-  --accent: #e8173a;
-  --accent-ink: #ffffff;
+  --size-small: 0.9375rem;
+  --size-body: clamp(1.0625rem, 1.03rem + 0.16vw, 1.1875rem);
+  --size-lead: clamp(1.1875rem, 1.08rem + 0.5vw, 1.5rem);
+  --size-title: clamp(1.7rem, 1.4rem + 1.1vw, 2.75rem);
+  --size-head: clamp(2.2rem, 1.3rem + 2.9vw, 5rem);
+  /* Set so that "von der Architektur" fits its column at every width. */
+  --size-hero: clamp(1.75rem, 0.5rem + 4.45vw, 6rem);
 
-  /* Type */
-  --font: 'TikTok Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --step-label: 0.75rem;
-  --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
-  --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
-  --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
-  --step-head: clamp(2.25rem, 1.2rem + 4.6vw, 5.25rem);
+  --edge: clamp(20px, 4.4vw, 80px);
+  --gap: clamp(24px, 4vw, 72px);
+  --room: clamp(80px, 10vw, 160px);
+  --bar: 72px;
+  --corner: 4px;
 
-  /* Space and shape */
-  --inset: clamp(8px, 0.9vw, 14px);
-  --pad: clamp(18px, 2.2vw, 36px);
-  --gutter: clamp(12px, 1.4vw, 24px);
-  --section: clamp(88px, 10vw, 168px);
-  --radius: clamp(20px, 2.2vw, 34px);
-  --radius-small: clamp(12px, 1.2vw, 18px);
-
-  /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --stagger: 80ms;
 
   color-scheme: light;
 }
 
+@media (max-width: 860px) {
+  :root {
+    --size-hero: clamp(1.75rem, 0.2rem + 9.1vw, 4rem);
+  }
+}
+
+/* Each ground brings its own type colours. All text pairs reach 4.5:1. */
+.g-stone {
+  --ground: var(--stone);
+  --read: var(--ink);
+  --soft: #4d5560;
+  --line: #c3c9d1;
+  --key: var(--ink);
+  --key-type: #ffffff;
+}
+.g-white {
+  --ground: var(--white);
+  --read: var(--ink);
+  --soft: #545c68;
+  --line: #d8dde3;
+  --key: var(--ink);
+  --key-type: #ffffff;
+}
+.g-ink {
+  --ground: var(--ink);
+  --read: #f3f5f7;
+  --soft: #a7afba;
+  --line: #333943;
+  --key: #f3f5f7;
+  --key-type: var(--ink);
+}
+
 /* ------------------------------------------------------------------
-   Reset and base
+   Base
    ------------------------------------------------------------------ */
 *,
 *::before,
@@ -99,8 +115,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-top: 72px;
-  background: var(--field);
+  background: var(--stone);
+  scroll-padding-top: 0;
 }
 
 html[data-motion='full'] {
@@ -109,17 +125,13 @@ html[data-motion='full'] {
 
 body {
   margin: 0;
-  background: var(--field);
-  color: var(--field-ink);
+  background: var(--stone);
+  color: var(--ink);
   font-family: var(--font);
-  font-size: var(--step-body);
-  font-weight: 400;
-  font-stretch: 100%;
-  line-height: 1.45;
-  font-kerning: normal;
+  font-size: var(--size-body);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -147,214 +159,216 @@ svg {
   max-width: 100%;
 }
 
+img {
+  height: auto;
+}
+
 a {
   color: inherit;
   text-decoration: none;
 }
 
-button,
-input {
+button {
   font: inherit;
   color: inherit;
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: #ffffff;
 }
 
-:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-
-/* ------------------------------------------------------------------
-   Shared building blocks
-   ------------------------------------------------------------------ */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: var(--gutter);
-}
-
-/* A section on the dark page. */
-.band {
-  padding: var(--section) calc(var(--inset) + var(--pad));
-}
-
-/* A butter card: the poster surface. */
-.card {
-  position: relative;
-  margin: var(--inset);
-  padding: var(--pad);
-  border-radius: var(--radius);
-  background: var(--bg);
+.g-ink ::selection {
+  background: #f3f5f7;
   color: var(--ink);
 }
 
-/* Registration ticks in the corners of a card. */
-.ticks {
-  position: absolute;
-  inset: 12px;
-  pointer-events: none;
-  color: color-mix(in srgb, currentColor 34%, transparent);
-  background:
-    linear-gradient(currentColor, currentColor) left top / 10px 1px,
-    linear-gradient(currentColor, currentColor) left top / 1px 10px,
-    linear-gradient(currentColor, currentColor) right top / 10px 1px,
-    linear-gradient(currentColor, currentColor) right top / 1px 10px,
-    linear-gradient(currentColor, currentColor) left bottom / 10px 1px,
-    linear-gradient(currentColor, currentColor) left bottom / 1px 10px,
-    linear-gradient(currentColor, currentColor) right bottom / 10px 1px,
-    linear-gradient(currentColor, currentColor) right bottom / 1px 10px;
-  background-repeat: no-repeat;
+:focus-visible {
+  outline: 2px solid var(--read, var(--ink));
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 
-/* Display type: heavy, tight, set like a poster line. */
-.display,
-.head {
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 0.96;
+/* ------------------------------------------------------------------
+   Depth. Grounds and headlines lie at the bottom, the blocks of the 3D
+   canvas float over them and cast their shadow onto them, and what has
+   to be read or clicked (.over) lies on top. Sections must therefore
+   not create stacking contexts of their own.
+   ------------------------------------------------------------------ */
+.sheet {
+  position: relative;
+  padding: var(--room) var(--edge);
+  background: var(--ground);
+  color: var(--read);
+}
+
+.over {
+  position: relative;
+  z-index: 2;
+}
+
+.flut {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  max-width: none;
+  pointer-events: none;
+}
+
+html:not(.gl) .flut {
+  display: none;
+}
+
+/* ------------------------------------------------------------------
+   Type
+   ------------------------------------------------------------------ */
+.head,
+.title {
+  font-family: var(--font-display);
+  font-weight: 600;
   text-wrap: balance;
 }
 
 .head {
-  font-size: var(--step-head);
+  font-size: var(--size-head);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
 }
 
-/* The red full stop that closes every headline. */
-.dot {
-  color: var(--accent);
+.title {
+  font-size: var(--size-title);
+  letter-spacing: -0.025em;
+  line-height: 1.12;
 }
 
 .lead {
-  font-size: var(--step-lead);
-  line-height: 1.35;
+  font-size: var(--size-lead);
   letter-spacing: -0.01em;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 .small {
-  font-size: var(--step-small);
-  line-height: 1.4;
+  font-size: var(--size-small);
+  line-height: 1.5;
 }
 
-/* Small technical label. */
-.label {
-  font-family: var(--mono);
-  font-size: var(--step-label);
+.soft {
+  color: var(--soft);
+}
+
+/* Headline of a section with its one sentence. */
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px var(--gap);
+  align-items: end;
+}
+
+@media (max-width: 860px) {
+  .opening {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Labelled facts, one per line. */
+.facts > div {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr);
+  gap: 4px 20px;
+  padding-block: 13px;
+  border-top: 1px solid var(--line);
+  font-size: var(--size-small);
+  line-height: 1.5;
+}
+
+.facts > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+  color: var(--soft);
+}
+
+.facts dd {
   font-weight: 500;
-  letter-spacing: 0.14em;
-  line-height: 1.3;
-  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
-.muted {
-  color: var(--muted);
+@media (max-width: 480px) {
+  .facts > div {
+    grid-template-columns: 6.6em minmax(0, 1fr);
+    column-gap: 16px;
+  }
 }
 
-.on-field .muted,
-.band .muted {
-  color: var(--field-muted);
-}
+/* ------------------------------------------------------------------
+   Small parts
+   ------------------------------------------------------------------ */
 
-.card .muted {
-  color: var(--muted);
-}
-
-/* Text link: the underline is drawn, so it can move. */
-.link {
+/* Button: on hover the red rises in it. */
+.key {
   position: relative;
-  display: inline-block;
-  padding-bottom: 0.14em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0.7em 1.4em;
+  overflow: clip;
+  isolation: isolate;
+  border: 0;
+  border-radius: var(--corner);
+  background: var(--key);
+  color: var(--key-type);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 260ms var(--ease-out), scale 160ms var(--ease-out);
 }
 
-.link::after {
+.key::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: max(1.5px, 0.08em);
-  background: currentColor;
-  transform-origin: left center;
-  transition: transform 420ms var(--ease-out);
+  inset: -4%;
+  z-index: -1;
+  background: var(--red);
+  transform: translateY(108%);
+  transition: transform 460ms var(--ease-out);
 }
 
-.link:hover::after {
-  transform: scaleX(0);
-  transform-origin: right center;
+.key:active {
+  scale: 0.98;
 }
 
-/* Button: a pill in the one loud colour. */
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7em;
-  min-height: 48px;
-  padding: 0.7em 1.3em;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--step-body);
+@media (hover: hover) {
+  .key:hover {
+    color: #ffffff;
+  }
+  .key:hover::before {
+    transform: none;
+  }
+}
+
+.link {
   font-weight: 600;
-  line-height: 1.1;
-  cursor: pointer;
-  transition:
-    background-color 200ms var(--ease-out),
-    transform 160ms var(--ease-out);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition: text-decoration-color 200ms;
 }
 
-.button:hover {
-  background: color-mix(in srgb, var(--accent) 86%, #000);
+.link:hover {
+  text-decoration-color: var(--red);
 }
 
-.button:active {
-  transform: scale(0.97);
-}
-
-.button__arrow {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  flex: none;
-  transition: transform 320ms var(--ease-out);
-}
-
-.button:hover .button__arrow {
-  transform: translateX(0.25em);
-}
-
-/* Pill tag. */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0.35em 0.95em;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--step-small);
-  font-weight: 600;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-/* Chip: an outlined pill for lists of things. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0.3em 0.9em;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 38%, transparent);
-  font-size: var(--step-small);
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-/* Placeholder: a dashed frame around anything unconfirmed. */
+/* Marks content that is still missing. */
 mark.todo {
   background: none;
   color: inherit;
@@ -363,24 +377,22 @@ mark.todo {
   outline-offset: -2px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  letter-spacing: 0;
-  font-weight: 500;
 }
 
 .skip {
   position: absolute;
-  left: var(--pad);
+  left: var(--edge);
   top: 0;
   z-index: 100;
   transform: translateY(-120%);
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
   padding: 0.7em 1.1em;
+  border-radius: var(--corner);
+  background: var(--ink);
+  color: #ffffff;
 }
 
 .skip:focus {
-  transform: translateY(var(--pad));
+  transform: translateY(12px);
 }
 
 .visually-hidden {
@@ -395,49 +407,36 @@ mark.todo {
   border: 0;
 }
 
-/* ------------------------------------------------------------------
-   Motion
-   Hidden states exist only when JavaScript runs (html.js) and motion is
-   wanted (html[data-motion='full']). Without either, everything is
-   simply there.
-   ------------------------------------------------------------------ */
-html.js[data-motion='full'] [data-reveal] {
-  opacity: 0;
-  transform: translate3d(0, 28px, 0);
-  transition:
-    opacity 700ms var(--ease-out),
-    transform 900ms var(--ease-out);
-  transition-delay: calc(var(--i, 0) * var(--stagger));
+/* Moving to the legal pages and back is one motion, not a cut. */
+@view-transition {
+  navigation: auto;
 }
 
-html.js[data-motion='full'] [data-reveal].is-in {
-  opacity: 1;
-  transform: none;
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
-/* Headings rise out of their own line box. */
-html.js[data-motion='full'] [data-reveal='mask'] {
-  opacity: 1;
-  transform: none;
-  overflow: clip;
-  overflow-clip-margin: 0.12em;
+::view-transition-old(root) {
+  animation: page-out 260ms var(--ease-out) both;
 }
 
-html.js[data-motion='full'] [data-reveal='mask'] > * {
-  display: block;
-  transform: translate3d(0, 112%, 0);
-  transition: transform 1000ms var(--ease-out);
-  transition-delay: calc(var(--i, 0) * var(--stagger));
+::view-transition-new(root) {
+  animation: page-in 420ms var(--ease-out) both;
 }
 
-html.js[data-motion='full'] [data-reveal='mask'].is-in > * {
-  transform: none;
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
 }
 
-@media print {
-  html.js [data-reveal],
-  html.js [data-reveal] > * {
-    opacity: 1 !important;
-    transform: none !important;
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
   }
 }

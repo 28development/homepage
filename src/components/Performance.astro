@@ -1,0 +1,100 @@
+---
+/** Measured in the visitor's browser by src/scripts/performance.ts; without script the numbers stay out. */
+import { site } from '../content/site';
+const { performance } = site;
+const rows = [
+  { key: 'rate', label: 'Bildrate der 3D-Darstellung' },
+  { key: 'blocks', label: '3D-Blöcke gleichzeitig' },
+  { key: 'paint', label: 'Hauptinhalt sichtbar nach' },
+  { key: 'total', label: 'Übertragene Daten bis hier' },
+  { key: 'script', label: 'Davon JavaScript' },
+  { key: 'shift', label: 'Layout-Verschiebung (CLS)' },
+];
+---
+<section class="speed g-ink" id="performance" data-ground="ink" data-scene="sea" data-stage="#sea-stage" aria-labelledby="speed-title">
+  <div class="speed__hold" id="sea-stage">
+    <div class="speed__say over">
+      <h2 class="head" id="speed-title">{performance.heading}</h2>
+      <p class="soft">{performance.text}</p>
+    </div>
+    <dl class="speed__rows over">
+      {rows.map((row) => <div><dt>{row.label}</dt><dd data-measure={row.key}>–</dd></div>)}
+    </dl>
+  </div>
+</section>
+
+<style>
+  .speed {
+    position: relative;
+    height: 170svh;
+    background: var(--ground);
+    color: var(--read);
+  }
+
+  .speed__hold {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    gap: 32px var(--gap);
+    align-content: start;
+    height: 100svh;
+    min-height: 620px;
+    padding: clamp(72px, 13svh, 136px) var(--edge) 0;
+  }
+
+  .speed__say {
+    display: grid;
+    gap: 20px;
+    align-content: start;
+  }
+
+  .speed__say p {
+    max-width: 34rem;
+  }
+
+  .speed__rows > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 11px;
+    border-top: 1px solid var(--line);
+  }
+
+  .speed__rows > div:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .speed__rows dt {
+    color: var(--soft);
+    font-size: var(--size-small);
+  }
+
+  .speed__rows dd {
+    flex: none;
+    font-weight: 600;
+  }
+
+  :global(html.no-gl) .speed {
+    height: auto;
+  }
+  :global(html.no-gl) .speed__hold {
+    position: static;
+    height: auto;
+    min-height: 0;
+    padding-block: var(--room);
+  }
+
+  @media (max-width: 860px) {
+    .speed__hold {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      min-height: 760px;
+      padding-top: 64px;
+    }
+    .speed__rows > div {
+      padding-block: 8px;
+    }
+  }
+</style>

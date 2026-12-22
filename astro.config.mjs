@@ -7,4 +7,6 @@ export default defineConfig({
   site: 'https://umuttufanoglu.dev',
   server: { port: 4321 },
   devToolbar: { enabled: false },
+  // About 5 KB of CSS: cheaper in the page than as a blocking request of its own.
+  build: { inlineStylesheets: 'always' },
 });
