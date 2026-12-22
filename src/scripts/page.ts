@@ -1,13 +1,72 @@
 /** Page behaviour that has nothing to do with 3D. */
 const root = document.documentElement;
 
+/**
+ * Groups in which one mark moves from entry to entry instead of every entry
+ * having its own: the dot in the navigation, the plate below the project
+ * names, the line below the load test. Styles get place and size of the entry.
+ */
+const groups = new Map<Element, () => void>();
+function glide(group: HTMLElement, entries: HTMLElement[], chosen: () => HTMLElement | undefined): void {
+  const mark = group.querySelector<HTMLElement>('[data-glide-mark]');
+  if (!mark) return;
+  let pointed: HTMLElement | undefined;
+  const place = (instant = false) => {
+    const entry = pointed ?? chosen();
+    // The first time, and when the page changes size, the mark is simply there.
+    const jump = instant || !mark.classList.contains('is-placed');
+    if (entry && entry.offsetWidth) {
+      if (jump) mark.style.transitionProperty = 'scale';
+      const box = entry.getBoundingClientRect();
+      const base = group.getBoundingClientRect();
+      mark.style.setProperty('--glide-x', `${box.left - base.left}px`);
+      mark.style.setProperty('--glide-y', `${box.top - base.top}px`);
+      mark.style.setProperty('--glide-w', `${box.width}px`);
+      mark.style.setProperty('--glide-h', `${box.height}px`);
+      if (jump) {
+        void mark.offsetWidth;
+        mark.style.transitionProperty = '';
+      }
+    }
+    mark.classList.toggle('is-placed', !!entry);
+  };
+  if (group.matches('nav')) {
+    for (const entry of entries) {
+      entry.addEventListener('pointerenter', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        pointed = entry;
+        place();
+      });
+    }
+    group.addEventListener('pointerleave', () => {
+      pointed = undefined;
+      place();
+    });
+  }
+  group.addEventListener('change', () => place());
+  group.addEventListener('reset', () => setTimeout(place));
+  const resized = new ResizeObserver(() => place(true));
+  [group, ...entries].forEach((element) => resized.observe(element));
+  groups.set(group, place);
+}
+
+document.querySelectorAll<HTMLElement>('[data-glide]').forEach((group) => {
+  if (group.matches('nav')) {
+    glide(group, [...group.querySelectorAll('a')], () => group.querySelector<HTMLElement>('[aria-current]') ?? undefined);
+  } else {
+    glide(group, [...group.querySelectorAll('label')], () => group.querySelector('input:checked')?.closest('label') ?? undefined);
+  }
+});
+
 /* The header takes the colours of the ground it stands on and makes room while reading down. */
 const bar = document.querySelector<HTMLElement>('[data-bar]');
 const grounds = [...document.querySelectorAll<HTMLElement>('[data-ground]')];
 if (bar && grounds.length) {
   const tint = document.querySelector('meta[name="theme-color"]');
   const colour = (ground: string) => getComputedStyle(root).getPropertyValue(`--${ground}`).trim();
-  const links = [...bar.querySelectorAll<HTMLAnchorElement>('nav a')];
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-bar] nav a, [data-menu] nav a')];
+  const nav = bar.querySelector('nav');
+  let here: string | undefined;
   let lastY = window.scrollY;
   let queued = false;
   const update = () => {
@@ -32,10 +91,13 @@ if (bar && grounds.length) {
       lastY = y;
     }
     const current = under(window.innerHeight * 0.4)?.id;
+    if (current === here) return;
+    here = current;
     for (const link of links) {
       if (current && link.hash === `#${current}`) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     }
+    if (nav) groups.get(nav)?.();
   };
   window.addEventListener('scroll', () => {
     if (!queued) {
@@ -75,16 +137,29 @@ label();
 
 /* Copy the address. */
 document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
-  const text = button.querySelector('span') ?? button;
-  const before = text.textContent;
+  const text = button.querySelector<HTMLElement>('span > span') ?? button;
+  const before = text.textContent!;
+  let wanted = before;
+  let back = 0;
+  // The old words leave at the top, the new ones come up from below.
+  const say = async (words: string) => {
+    if (wanted === words) return;
+    wanted = words;
+    const moving = root.dataset.motion === 'full';
+    if (moving) await text.animate({ translate: '0 -115%' }, { duration: 90, easing: 'ease-in' }).finished;
+    text.textContent = wanted;
+    if (moving) text.animate({ translate: ['0 115%', '0 0'] }, { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  };
   button.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(button.dataset.copy!);
-      text.textContent = 'Adresse kopiert';
+      document.dispatchEvent(new CustomEvent('page:copied'));
+      say('Adresse kopiert');
     } catch {
-      text.textContent = button.dataset.copy!;
+      say(button.dataset.copy!);
     }
-    setTimeout(() => (text.textContent = before), 2600);
+    clearTimeout(back);
+    back = window.setTimeout(() => say(before), 2600);
   });
 });
 

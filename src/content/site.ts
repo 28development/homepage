@@ -249,8 +249,8 @@ export const site = {
   },
 
   legal: {
-    imprint: '/impressum',
-    privacy: '/datenschutz',
+    imprint: '/impressum/',
+    privacy: '/datenschutz/',
     /** Required in the imprint: a postal address where you can be served. */
     street: 'Märkische Straße 57' as Text,
     city: '58239' as Text,

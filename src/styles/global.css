@@ -321,7 +321,7 @@ html.gl[data-motion='full'] [data-sharp] {
    Small parts
    ------------------------------------------------------------------ */
 
-/* Button: on hover the red rises in it. */
+/* Button: on hover the red rises in it, block by block like the sea. */
 .key {
   position: relative;
   display: inline-flex;
@@ -346,11 +346,16 @@ html.gl[data-motion='full'] [data-sharp] {
 .key::before {
   content: '';
   position: absolute;
-  inset: -4%;
+  inset: -20px -2px -2px;
   z-index: -1;
   background: var(--red);
-  transform: translateY(108%);
-  transition: transform 460ms var(--ease-out);
+  clip-path: polygon(
+    0 12px, 7% 12px, 7% 7px, 15% 7px, 15% 2px, 24% 2px, 24% 0, 33% 0, 33% 5px, 41% 5px, 41% 11px, 50% 11px,
+    50% 17px, 59% 17px, 59% 14px, 67% 14px, 67% 8px, 76% 8px, 76% 3px, 85% 3px, 85% 6px, 93% 6px, 93% 13px, 100% 13px,
+    100% 100%, 0 100%
+  );
+  transform: translateY(100%);
+  transition: transform 520ms var(--ease-out);
 }
 
 .key:active {
@@ -366,17 +371,27 @@ html.gl[data-motion='full'] [data-sharp] {
   }
 }
 
+/* Link: on hover a red line draws itself over the quiet one. */
 .link {
+  padding-block: 0.14em;
   font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.3em;
-  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-  transition: text-decoration-color 200ms;
+  background:
+    linear-gradient(var(--red) 0 0) 0 100% / 0 2px no-repeat,
+    linear-gradient(color-mix(in srgb, currentColor 45%, transparent) 0 0) 0 100% / 100% 1px no-repeat;
+  transition: background-size 420ms var(--ease-out);
 }
 
-.link:hover {
-  text-decoration-color: var(--red);
+.link:hover,
+.link:focus-visible,
+button:hover > .link {
+  background-size: 100% 2px, 100% 1px;
+}
+
+/* High contrast drops backgrounds; there the plain underline takes over. */
+@media (forced-colors: active) {
+  .link {
+    text-decoration: underline;
+  }
 }
 
 /* Marks content that is still missing. */

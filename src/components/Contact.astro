@@ -9,7 +9,7 @@ const mail = plain(links.email);
     <p class="lead">{contact.invitation}</p>
     <p class="end__go">
       <a class="key" href={`mailto:${mail}?subject=${encodeURIComponent(contact.subject)}`}>E-Mail schreiben</a>
-      <button class="link end__copy" type="button" data-copy={mail}><span aria-live="polite">Adresse kopieren</span></button>
+      <button class="end__copy" type="button" data-copy={mail}><span class="link" aria-live="polite"><span>Adresse kopieren</span></span></button>
     </p>
     <dl class="facts end__facts">
       <div><dt>E-Mail</dt><dd>{mail}</dd></div>

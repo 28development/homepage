@@ -20,6 +20,8 @@ export interface Look {
   relief: number;
   sea: boolean;
   lifted: boolean;
+  /** What goes on in the form: 1 servers, 2 agents, 0 nothing. */
+  atWork: number;
 }
 
 export interface Frame {
@@ -45,6 +47,8 @@ export interface Frame {
   plain: number;
   /** Direction towards the lamp, length 1. */
   sun: Vec3;
+  /** Where the sea has to end, in clip space; below -1 it may fill the window. */
+  floor: number;
 }
 
 const PICTURE = { width: 192, height: 192 };
@@ -56,6 +60,8 @@ export class Renderer {
   /** Draw calls of the last frame. */
   calls = 0;
   shadows = true;
+  /** Load test: each block is drawn as split × split slimmer ones. */
+  split = 1;
   /** Set while somebody wants to know how long the graphics card works on a frame. */
   probing = false;
   /** That time in milliseconds, or null where the browser does not tell. */
@@ -163,6 +169,11 @@ export class Renderer {
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, PICTURE.width, PICTURE.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
   }
 
+  /** An empty picture, for when no form is in the window. */
+  clear(): void {
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
+  }
+
   draw(frame: Frame): void {
     const { gl } = this;
     const canvas = gl.canvas as HTMLCanvasElement;
@@ -232,7 +243,7 @@ export class Renderer {
   }
 
   private drawBlocks(): void {
-    this.gl.drawElementsInstanced(this.gl.TRIANGLES, 36, this.gl.UNSIGNED_BYTE, 0, this.blocks);
+    this.gl.drawElementsInstanced(this.gl.TRIANGLES, 36, this.gl.UNSIGNED_BYTE, 0, this.blocks * this.split ** 2);
     this.calls++;
   }
 
@@ -251,6 +262,8 @@ export class Renderer {
     gl.uniformMatrix4fv(at('uView'), false, view);
     gl.uniform1i(at('uRow'), this.row);
     gl.uniform1f(at('uCount'), this.blocks);
+    gl.uniform1i(at('uSplit'), this.split);
+    gl.uniform1f(at('uFloor'), frame.floor);
     gl.uniform2i(at('uLayer'), from.layer, to.layer);
     gl.uniform1f(at('uT'), frame.t);
     gl.uniform4fv(at('uTurnA'), from.turn);
@@ -261,6 +274,7 @@ export class Renderer {
     gl.uniform2f(at('uRelief'), from.relief, to.relief);
     gl.uniform3f(at('uSea'), from.sea ? 1 : 0, to.sea ? 1 : 0, Math.min(0.34, (canvas.width / canvas.height) * 0.36));
     gl.uniform2f(at('uLifted'), from.lifted ? 1 : 0, to.lifted ? 1 : 0);
+    gl.uniform2i(at('uAtWork'), from.atWork, to.atWork);
     gl.uniform3fv(at('uColourA[0]'), from.colours);
     gl.uniform3fv(at('uColourB[0]'), to.colours);
     gl.uniform1fv(at('uLift[0]'), frame.lift);

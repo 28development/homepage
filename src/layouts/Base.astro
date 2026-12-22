@@ -12,6 +12,7 @@ interface Props {
 }
 const { title = site.seo.title, description = site.seo.description, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
+const nearby = ['/', site.legal.imprint, site.legal.privacy].filter((path) => path !== Astro.url.pathname);
 const person = {
   '@context': 'https://schema.org',
   '@type': 'Person',
@@ -49,6 +50,8 @@ const person = {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" as="font" type="font/woff2" href={displayFont} crossorigin />
     <link rel="preload" as="font" type="font/woff2" href={textFont} crossorigin />
+    {/* Pages of this site are fetched as soon as somebody reaches for their link. */}
+    <script type="speculationrules" is:inline set:html={JSON.stringify({ prefetch: [{ urls: nearby, eagerness: 'moderate' }] })} />
     <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
     <script is:inline>
       (function () {

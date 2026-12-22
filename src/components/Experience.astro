@@ -87,8 +87,10 @@ const groups = [
   /* Each station draws its years while its row comes up the window. */
   @supports (animation-timeline: view()) {
     :global(html[data-motion='full']) .way__stop::before {
+      /* By way of a variable: the minifier would fold it into a shorthand no browser reads. */
+      --by: view();
       animation: way-draw linear both;
-      animation-timeline: view();
+      animation-timeline: var(--by);
       animation-range: cover 4% cover 24%;
     }
   }

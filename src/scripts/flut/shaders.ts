@@ -14,6 +14,7 @@ uniform sampler2DArray uPictures;
 uniform mat4 uView;          // world (CSS pixels) to clip space
 uniform int uRow;            // blocks per texture row
 uniform float uCount;
+uniform int uSplit;          // load test: every block comes as split x split slimmer ones
 uniform ivec2 uLayer;        // the form we come from, the form we go to
 uniform float uT;            // progress between them
 uniform vec4 uTurnA, uTurnB; // their rotations
@@ -22,9 +23,11 @@ uniform vec3 uAnchor;        // their shared place
 uniform vec4 uPicture;       // picture layer and aspect for A, then for B; layer < 0: none
 uniform vec2 uRelief;
 uniform vec3 uSea;           // is A the sea, is B the sea, how far right the ball swims
+uniform float uFloor;        // where the sea's section ends, in clip space
 uniform vec3 uColourA[6], uColourB[6];
 uniform float uLift[6];
 uniform vec2 uLifted;        // is A the stack, is B the stack
+uniform ivec2 uAtWork;       // what goes on in A and in B: 1 servers, 2 agents, 0 nothing
 uniform float uTime, uIdle, uWild;
 uniform vec4 uPointer;       // x, y, radius, strength
 uniform vec4 uPulse;         // x, y, radius, strength
@@ -55,12 +58,40 @@ float wave(vec2 p) {
        + 0.022 * sin((p.x * 1.3 - p.y) * 9.0 - t * 2.1);
 }
 
+/** The servers take turns: the busy unit slides out a little and its light is on. */
+void serve(int slot, inout vec3 position, inout vec3 colour, vec3 colours[6]) {
+  if (slot == 2) return; // the posts
+  float unit = floor((0.96 - position.y) / 0.48);
+  float turnOf = uTime * 0.45;
+  float now = floor(turnOf);
+  float change = smoothstep(0.78, 1.0, turnOf - now);
+  // 1, 3, 0, 2 and again
+  float busy = mod(now * 2.0 + 1.0 + step(2.0, mod(now, 4.0)) * 3.0, 4.0);
+  float next = mod((now + 1.0) * 2.0 + 1.0 + step(2.0, mod(now + 1.0, 4.0)) * 3.0, 4.0);
+  float on = (unit == busy ? 1.0 - change : 0.0) + (unit == next ? change : 0.0);
+  position.z += on * 0.11;
+  if (slot != 0) colour = mix(colours[3], colours[1], on);
+}
+
+/** The agents talk: messages run along the arms, out and back. */
+void talk(int slot, vec3 position, inout float size, inout vec3 colour, vec3 colours[6]) {
+  if (slot != 2) return;
+  float far = length(position);
+  float arm = floor((1.0 - position.y / far) * 4.5);
+  float way = fract(uTime * 0.36 + hash(arm + 3.0));
+  if (mod(arm, 2.0) > 0.5) way = 1.0 - way;
+  float message = exp(-pow((far - mix(0.2, 0.75, way)) / 0.05, 2.0));
+  colour = mix(colour, colours[1], message);
+  size *= 1.0 + message * 0.9;
+}
+
 /** Puts one block of one form in place and says which colour it has. */
-void place(vec4 cell, float sea, float lifted, vec4 rotation, float scale, vec2 picture, float relief, vec3 colours[6],
+void place(vec4 cell, vec2 inner, float sea, float lifted, vec4 rotation, float scale, vec2 picture, float relief, vec3 colours[6], int atWork,
            out vec3 position, out float size, out vec3 colour, out float painted) {
   int slot = int(cell.w);
   size = fract(cell.w);
   position = cell.xyz;
+  position.xz += inner * size;
   painted = 0.0;
   if (slot == 7 && picture.x < 0.0) {
     colour = colours[0]; // not loaded yet: plain material
@@ -85,13 +116,19 @@ void place(vec4 cell, float sea, float lifted, vec4 rotation, float scale, vec2 
       colour = mix(colour * vec3(0.2, 0.24, 0.31), colour * 1.12, smoothstep(-0.2, 0.17, h));
     }
   }
+  if (atWork == 1) serve(slot, position, colour, colours);
+  if (atWork == 2) talk(slot, position, size, colour, colours);
   position = turn(rotation, position) * scale;
   size *= scale;
 }
 
 void main() {
-  float id = float(gl_InstanceID);
-  ivec2 at = ivec2(gl_InstanceID % uRow, gl_InstanceID / uRow);
+  int parts = uSplit * uSplit;
+  int block = gl_InstanceID / parts;
+  int part = gl_InstanceID % parts;
+  vec2 inner = (vec2(part % uSplit, part / uSplit) + 0.5) / float(uSplit) - 0.5;
+  float id = float(block) + float(part) * 0.0137;
+  ivec2 at = ivec2(block % uRow, block / uRow);
   vec3 random = vec3(hash(id + 0.5), hash(id + 19.3), hash(id + 71.7));
 
   // Every block sets off at its own moment: a wave runs through the form.
@@ -102,8 +139,8 @@ void main() {
 
   vec3 pA, pB, cA, cB;
   float sA, sB, paintA, paintB;
-  place(texelFetch(uShapes, ivec3(at, uLayer.x), 0), uSea.x, uLifted.x, uTurnA, uScale.x, uPicture.xy, uRelief.x, uColourA, pA, sA, cA, paintA);
-  place(texelFetch(uShapes, ivec3(at, uLayer.y), 0), uSea.y, uLifted.y, uTurnB, uScale.y, uPicture.zw, uRelief.y, uColourB, pB, sB, cB, paintB);
+  place(texelFetch(uShapes, ivec3(at, uLayer.x), 0), inner, uSea.x, uLifted.x, uTurnA, uScale.x, uPicture.xy, uRelief.x, uColourA, uAtWork.x, pA, sA, cA, paintA);
+  place(texelFetch(uShapes, ivec3(at, uLayer.y), 0), inner, uSea.y, uLifted.y, uTurnB, uScale.y, uPicture.zw, uRelief.y, uColourB, uAtWork.y, pB, sB, cB, paintB);
 
   vec3 p = mix(pA, pB, t);
   float size = mix(sA, sB, t);
@@ -130,11 +167,18 @@ void main() {
   float ring = exp(-pow((length(world.xy - uPulse.xy) - uPulse.z) / 70.0, 2.0)) * uPulse.w;
   world.z += ring * 130.0;
 
+  // The sea ends with its section; blocks below that only show once they take off.
+#ifndef SHADOW
+  float swims = max(uSea.x * (1.0 - t), uSea.y * t);
+  vec4 seen = uView * vec4(world, 1.0);
+  if (seen.y < uFloor * seen.w) size *= 1.0 - smoothstep(0.7, 1.0, swims);
+#endif
+
   float angle = air * uWild * (1.5 + random.y * 5.0) + near * 2.4 * (random.z - 0.3) * (1.0 - painted) + ring * 1.2;
   vec4 rest = normalize(mix(uTurnA, dot(uTurnA, uTurnB) < 0.0 ? -uTurnB : uTurnB, t));
   vec4 rotation = combine(vec4(axis * sin(angle * 0.5), cos(angle * 0.5)), rest);
 
-  world += turn(rotation, aPosition * size);
+  world += turn(rotation, aPosition * size * vec3(1.0 / float(uSplit), 1.0, 1.0 / float(uSplit)));
   gl_Position = uView * vec4(world, 1.0);
 
 #ifndef SHADOW
@@ -187,6 +231,9 @@ ${LIT}
 void main() {
   // The edges are not modelled, only shaded as if they were rounded.
   vec3 bend = smoothstep(vec3(0.7), vec3(1.0), abs(vLocal)) * sign(vLocal) * (1.0 - abs(vNormal));
+  // On blocks only a few pixels wide the edges would flicker, so they fade there.
+  vec3 fine = fwidth(vLocal);
+  bend *= 1.0 - smoothstep(0.35, 1.0, max(fine.x, max(fine.y, fine.z)));
   vec3 local = normalize(vNormal + bend * 0.75);
   vec3 n = local + 2.0 * cross(vTurn.xyz, cross(vTurn.xyz, local) + vTurn.w * local);
 

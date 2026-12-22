@@ -167,12 +167,16 @@ if (kinds.includes('event')) {
 
 document.addEventListener('flut:measure', (event) => {
   const { fps, blocks } = (event as CustomEvent<{ fps: number; blocks: number }>).detail;
-  set('rate', fps, (value) => `${number(value)} fps`);
-  set('blocks', blocks, (value) => number(value));
+  if (fps) set('rate', fps, (value) => `${number(value)} fps`);
+  section?.querySelectorAll<HTMLElement>('[data-blocks]').forEach((option) => {
+    const text = number(blocks * Number(option.dataset.blocks));
+    if (option.textContent !== text) option.textContent = text;
+  });
 });
 
 if (root.classList.contains('no-gl')) {
-  ['blocks', 'work'].forEach(drop);
+  drop('work');
+  section?.querySelector('[data-load]')?.closest('[data-row]')?.remove();
   section?.querySelector('[data-beat]')?.remove();
 } else {
   beat((work, budget) => set('work', work, (value) => `${number(value, 1)} ms`, work / budget));

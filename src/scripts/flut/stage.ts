@@ -107,6 +107,10 @@ export class Stage {
   private scrolled = 0;
   private mouse = { x: 0, y: 0, tx: 0, ty: 0, force: 0, moved: -1e9 };
   private pulse = { x: 0, y: 0, age: 9 };
+  /** The forms have weight: scrolling tips them over a little, and they swing back. */
+  private lean = { x: 0, v: 0, scroll: 0 };
+  /** What the canvas shows when it shows something that does not move: nothing at all, or a finished picture. */
+  private shown = '';
   /** How far the picture under the pointer has opened. */
   private hole = 0;
   private lift = new Float32Array(6);
@@ -222,6 +226,8 @@ export class Stage {
 
   private begin(): void {
     document.documentElement.classList.add('gl');
+    this.lean.scroll = window.scrollY;
+    this.report(0);
     this.measure();
     this.place = this.wanted();
     if (!this.still && this.place < 0.5) {
@@ -291,6 +297,7 @@ export class Stage {
       this.wake();
     }, { passive: true });
     window.addEventListener('resize', () => {
+      this.shown = '';
       this.resize();
       this.wake();
     });
@@ -315,6 +322,25 @@ export class Stage {
       this.running = false;
       document.documentElement.classList.replace('gl', 'no-gl');
     });
+  }
+
+  /** Load test: draws every block as split × split slimmer ones. */
+  load(split: number): void {
+    if (this.renderer.split === split) return;
+    this.renderer.split = split;
+    this.deltas = [];
+    this.slow = 0;
+    this.shown = '';
+    this.report(0);
+    this.wake();
+  }
+
+  /** Sends a ring through the blocks, starting in the middle of an element. */
+  strike(element: Element): void {
+    if (this.still) return;
+    const box = element.getBoundingClientRect();
+    this.pulse = { x: box.left + box.width / 2 - this.width / 2, y: this.height / 2 - box.top - box.height / 2, age: 0 };
+    this.wake();
   }
 
   /** Marks plates of the stack, 0–1 each. */
@@ -364,14 +390,27 @@ export class Stage {
     }
 
     this.hand(dt, now, still);
+    this.weigh(dt, still);
     this.renderer.probing = this.onframe !== null;
     this.draw(still);
     if (raw < 250) this.onframe?.(raw, performance.now() - begun, this.renderer.gpu);
 
-    const settled = still || (this.awake === 0 && Number.isInteger(this.place));
+    // With no form in the window there is nothing to do until somebody scrolls.
+    const idle = this.shown === 'nothing' && now - this.scrolled > 400;
+    const settled = still || idle || (this.awake === 0 && Number.isInteger(this.place));
     if (settled) this.running = false;
     else requestAnimationFrame(this.tick);
   };
+
+  private weigh(dt: number, still: boolean): void {
+    const { lean } = this;
+    const speed = dt > 0 ? (window.scrollY - lean.scroll) / dt : 0;
+    lean.scroll = window.scrollY;
+    const pull = still || this.intro > 0 ? 0 : clamp(speed / 6500, -0.3, 0.3);
+    lean.v += ((pull - lean.x) * 110 - lean.v * 11) * dt;
+    lean.x += lean.v * dt;
+    if (still) lean.x = lean.v = 0;
+  }
 
   private hand(dt: number, now: number, still: boolean): void {
     const { mouse, pulse } = this;
@@ -403,7 +442,7 @@ export class Stage {
       (style.yaw ?? 0) +
       (style.spin ?? 0) * (still ? 1.4 : this.time) +
       sway * ((this.mouse.x / this.width) * 0.5 + Math.sin(this.time * 0.5) * 0.05);
-    const pitch = (style.pitch ?? 0) - sway * (this.mouse.y / this.height) * 0.3;
+    const pitch = (style.pitch ?? 0) - sway * ((this.mouse.y / this.height) * 0.3 + this.lean.x);
     return {
       layer,
       turn: turn(yaw, pitch),
@@ -414,6 +453,7 @@ export class Stage {
       relief: (style.relief ?? 0) * (still ? 0 : 1),
       sea,
       lifted: scene.name === 'stack',
+      atWork: scene.name === 'servers' ? 1 : scene.name === 'agents' ? 2 : 0,
     };
   }
 
@@ -431,6 +471,11 @@ export class Stage {
     const b = this.intro > 0 ? scenes.find((scene) => scene.name === 'sea')! : scenes[available(high)];
     const boxA = a.stage.getBoundingClientRect();
     const boxB = this.intro > 0 ? this.wings(boxA) : b.stage.getBoundingClientRect();
+    if (t === 0 && this.away(a, boxA)) {
+      if (this.shown !== 'nothing') this.renderer.clear();
+      this.shown = 'nothing';
+      return;
+    }
     const from = this.look(a, boxA);
     const to = this.look(b, boxB);
 
@@ -485,8 +530,27 @@ export class Stage {
       pulse: [this.pulse.x, this.pulse.y, this.pulse.age * 1100, still ? 0 : Math.exp(-this.pulse.age * 2.1) * (1 - plain)],
       plain,
       sun: this.sun(x, y, still),
+      floor: this.intro > 0 || !sea ? -9 : 1 - (2 * this.shore((seaA ? a : b).stage)) / this.height,
     };
+    // A finished picture stays as it is until the page, the lamp or the pointer moves.
+    const shown =
+      plain === 1 && t === 0 && open === 0 && from.picture >= 0
+        ? [low, x.toFixed(1), y.toFixed(1), scale.toFixed(1), ...frame.sun.map((v) => v.toFixed(3))].join()
+        : '';
+    if (shown && shown === this.shown) return;
+    this.shown = shown;
     this.renderer.draw(frame);
+  }
+
+  /** Where the ground of the sea's section ends on screen; a few pixels early, so that no block stands across the edge. */
+  private shore(stage: HTMLElement): number {
+    return (stage.closest('section') ?? stage).getBoundingClientRect().bottom - 12;
+  }
+
+  /** Whether a form at rest, its shadow included, lies outside the window. */
+  private away(scene: Scene, box: DOMRect): boolean {
+    const room = scene.name === 'sea' ? 0 : box.height * 0.45;
+    return box.bottom + room < 0 || box.top - room > this.height;
   }
 
   /**
@@ -534,6 +598,11 @@ export class Stage {
 
   /* ----------------------------------------------------------- measuring */
 
+  /** `fps` 0: not known yet. */
+  private report(fps: number): void {
+    this.onmeasure?.({ fps, blocks: this.budget, calls: this.renderer.calls });
+  }
+
   private watch(delta: number, now: number): void {
     if (delta < 250) this.deltas.push(delta);
     if (this.deltas.length > 90) this.deltas.shift();
@@ -541,8 +610,9 @@ export class Stage {
     this.measured = now;
     const sorted = [...this.deltas].sort((p, q) => p - q);
     const median = sorted[sorted.length >> 1];
-    const fps = Math.round(1000 / median);
-    this.onmeasure?.({ fps, blocks: this.budget, calls: this.renderer.calls });
+    this.report(Math.round(1000 / median));
+    // Under test it is meant to get slow.
+    if (this.renderer.split > 1) return;
 
     // Too slow for this device: fewer pixels first, then no shadows.
     this.slow = median > 22 ? this.slow + 1 : 0;

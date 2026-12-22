@@ -14,8 +14,9 @@ const usedIn = (name: string) =>
   <div class="stack__cut" data-scene="stack" data-stage="#stack-stage">
     <div class="stack__stage" id="stack-stage"></div>
     <div class="over">
-      <fieldset class="stack__pick">
+      <fieldset class="stack__pick" data-glide>
         <legend class="visually-hidden">Technologien nach Projekt hervorheben</legend>
+        <i data-glide-mark aria-hidden="true"></i>
         {[{ id: '', title: stack.all }, ...projects.items].map((project, index) => (
           <label>
             <input class="visually-hidden" type="radio" name="projekt" value={project.id} checked={index === 0} />
@@ -27,7 +28,7 @@ const usedIn = (name: string) =>
         {stack.layers.map((layer, index) => (
           <li class="stack__layer" data-layer={index}>
             <h3>{layer.label}</h3>
-            <ul>{layer.items.map((name) => <li data-in={usedIn(name).join(' ')}>{name}</li>)}</ul>
+            <ul>{layer.items.map((name, i) => <li style={`--i:${index + i}`} data-in={usedIn(name).join(' ')}>{name}</li>)}</ul>
           </li>
         ))}
       </ol>
@@ -37,6 +38,7 @@ const usedIn = (name: string) =>
 
 <style>
   .stack__pick {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -55,6 +57,27 @@ const usedIn = (name: string) =>
     line-height: 1.2;
     cursor: pointer;
     transition: background-color 200ms, color 200ms, border-color 200ms;
+  }
+
+  /* One dark plate that slides below the names. Without script each name brings its own. */
+  .stack__pick i {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--glide-w, 0);
+    height: var(--glide-h, 0);
+    border-radius: var(--corner);
+    background: var(--ink);
+    translate: var(--glide-x, 0) var(--glide-y, 0);
+    transition: translate 460ms var(--ease-out), width 460ms var(--ease-out);
+  }
+
+  .stack__pick label {
+    position: relative;
+  }
+
+  .stack__pick:has(> i.is-placed) input:checked + span {
+    background: transparent;
   }
 
   .stack__pick label:hover span {
@@ -118,9 +141,10 @@ const usedIn = (name: string) =>
     line-height: 1.5;
   }
 
+  /* What a project uses gets its line drawn, plate by plate. */
   .stack__layer ul li {
-    position: relative;
-    transition: color 260ms;
+    background: linear-gradient(var(--red) 0 0) 0 calc(50% + 0.68em) / 0 2px no-repeat;
+    transition: color 260ms, background-size 420ms var(--ease-out);
   }
 
   .stack[data-picked] .stack__layer ul li:not(.is-used) {
@@ -128,11 +152,8 @@ const usedIn = (name: string) =>
   }
 
   .stack__layer ul li.is-used {
-    font-weight: 600;
-    text-decoration: underline;
-    text-decoration-color: var(--red);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.3em;
+    background-size: 100% 2px;
+    transition-delay: 0ms, calc(var(--i) * 45ms);
   }
 
   @media (max-width: 1240px) {

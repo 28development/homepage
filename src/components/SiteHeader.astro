@@ -13,7 +13,8 @@ const { base = '', ground = 'stone' } = Astro.props;
     <Mark class="bar__mark" />
     <span>{site.name.full}</span>
   </a>
-  <nav class="bar__nav" aria-label="Hauptnavigation">
+  <nav class="bar__nav" aria-label="Hauptnavigation" data-glide>
+    <i class="bar__dot" data-glide-mark aria-hidden="true"></i>
     <ul>{site.nav.map((item) => <li><a href={`${base}${item.href}`}>{item.label}</a></li>)}</ul>
   </nav>
   <button class="bar__open" type="button" popovertarget="menu">Menü</button>
@@ -22,7 +23,7 @@ const { base = '', ground = 'stone' } = Astro.props;
 <div class="menu g-ink" id="menu" popover data-menu>
   <button class="bar__open menu__close" type="button" popovertarget="menu" popovertargetaction="hide">Schließen</button>
   <nav aria-label="Menü">
-    <ul>{site.nav.map((item) => <li><a href={`${base}${item.href}`}>{item.label}</a></li>)}</ul>
+    <ul>{site.nav.map((item, index) => <li style={`--i:${index}`}><a href={`${base}${item.href}`}>{item.label}</a></li>)}</ul>
   </nav>
 </div>
 
@@ -69,6 +70,32 @@ const { base = '', ground = 'stone' } = Astro.props;
     height: 30px;
   }
 
+  /* How far down the page: the rule below the bar fills up. */
+  @supports (animation-timeline: scroll()) {
+    .bar.is-on::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      background: var(--read);
+      transform-origin: 0 50%;
+      /* By way of a variable: the minifier would fold it into a shorthand no browser reads. */
+      --by: scroll();
+      animation: bar-read linear both;
+      animation-timeline: var(--by);
+    }
+  }
+
+  @keyframes bar-read {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .bar__nav {
+    position: relative;
+  }
+
   .bar__nav ul {
     display: flex;
     gap: clamp(2px, 0.6vw, 10px);
@@ -84,23 +111,21 @@ const { base = '', ground = 'stone' } = Astro.props;
     line-height: 1.2;
   }
 
-  /* The dot of the logo marks where you are. */
-  .bar__nav a::after {
-    content: '';
+  /* The dot of the logo marks where you are, and rolls over to where you point. */
+  .bar__dot {
     position: absolute;
-    left: 50%;
-    bottom: 0.1em;
+    left: -3px;
+    bottom: 1px;
     width: 6px;
     height: 6px;
-    margin-left: -3px;
     border-radius: 50%;
     background: var(--red);
+    translate: calc(var(--glide-x, 0px) + var(--glide-w, 0px) / 2) 0;
     scale: 0;
-    transition: scale 260ms var(--ease-out);
+    transition: translate 460ms var(--ease-out), scale 260ms var(--ease-out);
   }
 
-  .bar__nav a:hover::after,
-  .bar__nav a[aria-current]::after {
+  .bar__dot.is-placed {
     scale: 1;
   }
 
@@ -163,6 +188,29 @@ const { base = '', ground = 'stone' } = Astro.props;
     border-bottom: 1px solid var(--line);
   }
 
+  /* The entries follow the ground they stand on. */
+  .menu nav li {
+    transition: opacity 360ms var(--ease-out), translate 520ms var(--ease-out);
+    transition-delay: calc(60ms + var(--i) * 40ms);
+  }
+
+  @starting-style {
+    .menu:popover-open nav li {
+      opacity: 0;
+      translate: 0 28px;
+    }
+  }
+
+  .menu nav a[aria-current]::after {
+    content: '';
+    display: inline-block;
+    width: 0.28em;
+    height: 0.28em;
+    margin-left: 0.14em;
+    border-radius: 50%;
+    background: var(--red);
+  }
+
   .menu nav a {
     display: block;
     padding-block: 0.5em;
@@ -174,6 +222,8 @@ const { base = '', ground = 'stone' } = Astro.props;
   }
 
   :global(html[data-motion='reduced']) .menu,
+  :global(html[data-motion='reduced']) .menu nav li,
+  :global(html[data-motion='reduced']) .bar__dot,
   :global(html[data-motion='reduced']) .bar {
     transition: none;
   }

@@ -29,6 +29,11 @@ function start(): void {
     stage.onmeasure = report;
     plates(stage);
     beat(stage);
+    // The address went into the clipboard: the ball in the contact section confirms it.
+    document.addEventListener('page:copied', () => {
+      const ball = document.querySelector('#end-stage');
+      if (ball) stage.strike(ball);
+    });
   } catch (error) {
     fail(error);
   }
@@ -38,7 +43,17 @@ function start(): void {
 function beat(stage: Stage): void {
   const place = document.querySelector('[data-beat]')?.closest('section');
   if (!place) return;
+  // The load test ends with the section, wherever the visitor goes from here.
+  const load = place.querySelector<HTMLFormElement>('[data-load]');
+  load?.addEventListener('change', (event) => {
+    stage.load(Number((event.target as HTMLInputElement).value));
+    stage.strike(place.querySelector('#sea-stage') ?? place);
+  });
   new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting && load) {
+      load.reset();
+      stage.load(1);
+    }
     stage.onframe = entry.isIntersecting
       ? (interval, cpu, gpu) =>
           document.dispatchEvent(new CustomEvent('flut:frame', { detail: { interval, cpu, gpu } }))

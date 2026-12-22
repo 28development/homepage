@@ -2,7 +2,8 @@
  * The pulse of the 3D view: one column per frame, one cell per millisecond.
  * Bright cells are time spent working, dim ones are what was left until the
  * next frame. Red marks a frame that was really missed; browsers with coarse
- * clocks waver by a few milliseconds without that.
+ * clocks waver by a few milliseconds without that. Pointing at the graph holds
+ * it and reads out the frame under the pointer.
  */
 const BUDGET = 1000 / 60;
 const TALL = 24;
@@ -15,15 +16,16 @@ export function beat(report: (work: number, budget: number) => void): void {
   const past: [number, number][] = [];
   let cell = 4;
   let columns = 0;
+  let held = false;
 
-  const column = (x: number, [interval, work]: [number, number]) => {
+  const column = (x: number, [interval, work]: [number, number], marked = false) => {
     const gap = Math.max(1, Math.round(cell / 4));
     const spent = Math.max(1, Math.round(work));
     const missed = interval > BUDGET * 1.45;
     const total = Math.min(TALL, Math.max(1, Math.round(interval)));
     context.clearRect(x, 0, cell, canvas.height);
     for (let i = 0; i < total; i++) {
-      context.fillStyle = missed && i > BUDGET ? '#e8173a' : i < spent ? '#f3f5f7' : '#3d4550';
+      context.fillStyle = missed && i > BUDGET ? '#e8173a' : i < spent ? '#f3f5f7' : marked ? '#8b95a3' : '#3d4550';
       context.fillRect(x, canvas.height - (i + 1) * cell + gap, cell - gap, cell - gap);
     }
   };
@@ -46,15 +48,33 @@ export function beat(report: (work: number, budget: number) => void): void {
     redraw();
   }).observe(canvas.parentElement!);
 
+  const note = document.querySelector<HTMLElement>('[data-beat-note]');
+  const usual = note?.textContent ?? '';
+  const ms = (value: number) => `${value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ms`;
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse' || !note) return;
+    held = true;
+    const at = Math.floor((event.offsetX / canvas.clientWidth) * columns);
+    const frame = past[at - columns + past.length];
+    redraw();
+    if (frame) column(at * cell, frame, true);
+    note.textContent = frame ? `${ms(frame[1])} gerechnet, nächstes Bild nach ${ms(frame[0])}` : usual;
+  });
+  canvas.addEventListener('pointerleave', () => {
+    held = false;
+    if (note) note.textContent = usual;
+    redraw();
+  });
+
   let sum = 0;
   let count = 0;
   document.addEventListener('flut:frame', (event) => {
     const { interval, cpu, gpu } = (event as CustomEvent<{ interval: number; cpu: number; gpu: number | null }>).detail;
     const work = cpu + (gpu ?? 0);
     const frame: [number, number] = [interval, work];
-    past.push(frame);
+    if (!held) past.push(frame);
     if (past.length > columns) past.shift();
-    if (columns > 0) {
+    if (columns > 0 && !held) {
       // Everything moves on by one column; only the newest has to be drawn.
       context.globalCompositeOperation = 'copy';
       context.drawImage(canvas, -cell, 0);

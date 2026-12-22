@@ -8,8 +8,9 @@ const rows = [
   { key: 'input', label: 'Reaktionszeit (INP)', limit: '200 ms', before: 'Zum Messen klicken' },
   { key: 'shift', label: 'Layout-Verschiebung (CLS)', limit: '0,1' },
   { key: 'work', label: 'Rechenzeit pro Bild', limit: '16,7 ms', live: true },
-  { key: 'blocks', label: '3D-Blöcke gleichzeitig', live: true },
 ];
+/** The load test: every block falls apart into so many. The script fills in how many that makes on this device. */
+const loads = [1, 2, 4];
 ---
 <section class="speed g-ink" id="performance" data-ground="ink" data-scene="sea" data-stage="#sea-stage" aria-labelledby="speed-title">
   <div class="speed__hold" id="sea-stage">
@@ -20,7 +21,7 @@ const rows = [
         <div><canvas role="img" aria-label="Verlauf der letzten Bildzeiten"></canvas></div>
         <figcaption>
           <span class="speed__rate" data-measure="rate">–</span>
-          <span class="soft">Eine Spalte je Bild. Hell ist die Rechenzeit, dunkel die Reserve.</span>
+          <span class="soft" data-beat-note>Eine Spalte je Bild. Hell ist die Rechenzeit, dunkel die Reserve.</span>
         </figcaption>
       </figure>
     </div>
@@ -31,6 +32,20 @@ const rows = [
           <dd><span data-measure={row.key}>{row.before ?? '–'}</span>{row.limit && <span class="speed__limit"> von {row.limit}</span>}</dd>
         </div>
       ))}
+      <div data-row data-live>
+        <dt>3D-Blöcke<span class="speed__test">, Belastungstest</span></dt>
+        <dd>
+          <form class="speed__load" data-load data-glide>
+            <i data-glide-mark aria-hidden="true"></i>
+            {loads.map((split) => (
+              <label>
+                <input class="visually-hidden" type="radio" name="last" value={split} checked={split === 1} />
+                <span data-blocks={split * split}>–</span>
+              </label>
+            ))}
+          </form>
+        </dd>
+      </div>
       <div data-row>
         <dt>Geladen</dt>
         <dd><span data-measure="total">–</span><span class="speed__also">, davon <span data-measure="script">–</span> KB JavaScript</span></dd>
@@ -139,6 +154,51 @@ const rows = [
     flex: none;
   }
 
+  .speed__beat canvas {
+    cursor: crosshair;
+  }
+
+  .speed__load {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    margin-block: -12px;
+    margin-right: -10px;
+  }
+
+  .speed__load span {
+    position: relative;
+    display: block;
+    padding: 12px 10px;
+    color: var(--soft);
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 200ms;
+  }
+
+  /* The red line moves on to the number that was chosen. */
+  .speed__load i {
+    position: absolute;
+    left: 10px;
+    bottom: 7px;
+    width: calc(var(--glide-w, 0px) - 20px);
+    height: 2px;
+    background: var(--red);
+    translate: var(--glide-x, 0) 0;
+    transition: translate 420ms var(--ease-out), width 420ms var(--ease-out);
+  }
+
+  .speed__load label:hover span,
+  .speed__load input:checked + span {
+    color: var(--read);
+  }
+
+  .speed__load input:focus-visible + span {
+    outline: 2px solid var(--read);
+    outline-offset: -4px;
+  }
+
   .speed__limit,
   .speed__also {
     color: var(--soft);
@@ -198,8 +258,15 @@ const rows = [
     .speed__beat figcaption {
       margin-top: 8px;
     }
-    .speed__beat .soft {
+    .speed__beat .soft,
+    .speed__test {
       display: none;
+    }
+    .speed__load {
+      margin-block: -10px;
+    }
+    .speed__load span {
+      padding-block: 10px;
     }
     .speed__rows > div {
       padding-block: 8px;
@@ -217,6 +284,13 @@ const rows = [
     .speed__rows dd {
       font-size: 0.9375rem;
       letter-spacing: -0.01em;
+    }
+  }
+
+  /* No room for the second word next to three numbers. */
+  @media (max-width: 1180px) {
+    .speed__test {
+      display: none;
     }
   }
 </style>
