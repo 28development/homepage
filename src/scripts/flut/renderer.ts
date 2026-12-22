@@ -43,23 +43,23 @@ export interface Frame {
   pulse: [number, number, number, number];
   /** 1: pictures show their plain colours, without light. */
   plain: number;
+  /** Direction towards the lamp, length 1. */
+  sun: Vec3;
 }
-
-const TO_LIGHT: Vec3 = (() => {
-  const v = [-0.5, 0.78, 0.95];
-  const l = Math.hypot(...v);
-  return v.map((c) => c / l) as Vec3;
-})();
 
 const PICTURE = { width: 192, height: 192 };
 
-type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
+type Program = { id: WebGLProgram; check: () => void; at: (name: string) => WebGLUniformLocation | null };
 
 export class Renderer {
   readonly blocks: number;
   /** Draw calls of the last frame. */
   calls = 0;
   shadows = true;
+  /** Set while somebody wants to know how long the graphics card works on a frame. */
+  probing = false;
+  /** That time in milliseconds, or null where the browser does not tell. */
+  gpu: number | null = null;
 
   private gl: WebGL2RenderingContext;
   private row: number;
@@ -75,12 +75,16 @@ export class Renderer {
   private light = new Float32Array(16);
   private distance = 1;
   private scratch = document.createElement('canvas');
+  private clock: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private query: WebGLQuery | null = null;
+  private asked = false;
 
   constructor(gl: WebGL2RenderingContext, row: number, layers: number, pictures: number, mapSize: number) {
     this.gl = gl;
     this.row = row;
     this.blocks = row * row;
     this.mapSize = mapSize;
+    this.clock = gl.getExtension('EXT_disjoint_timer_query_webgl2');
 
     this.main = this.program(VERTEX(false), FRAGMENT);
     this.depth = this.program(VERTEX(true), '#version 300 es\nprecision lowp float;\nvoid main() {}');
@@ -120,6 +124,20 @@ export class Renderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  /**
+   * Whether the driver has finished translating the shaders. It does that on
+   * its own threads, but any question about the result makes the page wait for
+   * it, so this only asks once the answer is there.
+   */
+  compiled(): boolean {
+    const { gl } = this;
+    const programs = [this.main, this.depth, this.wall];
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    if (parallel && programs.some(({ id }) => !gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) return false;
+    programs.forEach((program) => program.check());
+    return true;
+  }
+
   resize(width: number, height: number, ratio: number): void {
     const canvas = this.gl.canvas as HTMLCanvasElement;
     canvas.width = Math.round(width * ratio);
@@ -150,7 +168,8 @@ export class Renderer {
     const canvas = gl.canvas as HTMLCanvasElement;
     const shade = this.shadows ? frame.shade : 0;
     this.calls = 0;
-    lightView(TO_LIGHT, frame.anchor, frame.radius, this.light);
+    const timed = this.ask();
+    lightView(frame.sun, frame.anchor, frame.radius, this.light);
 
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
@@ -186,11 +205,30 @@ export class Renderer {
     gl.useProgram(id);
     this.blockUniforms(this.main, frame, this.view);
     this.lightUniforms(this.main, shade);
-    gl.uniform3fv(at('uToLight'), TO_LIGHT);
+    gl.uniform3fv(at('uToLight'), frame.sun);
     gl.uniform3fv(at('uGround'), frame.ground);
     gl.uniform3f(at('uEye'), 0, 0, this.distance);
     gl.uniform1f(at('uTrue'), frame.plain);
     this.drawBlocks();
+    if (timed) gl.endQuery(this.clock!.TIME_ELAPSED_EXT);
+  }
+
+  /** Reads the last timing if it has arrived, then starts the next. One at a time, so nothing ever waits for it. */
+  private ask(): boolean {
+    const { gl, clock } = this;
+    if (!clock) return false;
+    if (this.asked) {
+      if (!gl.getQueryParameter(this.query!, gl.QUERY_RESULT_AVAILABLE)) return false;
+      this.asked = false;
+      const time = gl.getQueryParameter(this.query!, gl.QUERY_RESULT) / 1e6;
+      if (!gl.getParameter(clock.GPU_DISJOINT_EXT) && time > 0 && time < 200) {
+        this.gpu = this.gpu === null ? time : this.gpu + (time - this.gpu) * 0.15;
+      }
+    }
+    if (!this.probing) return false;
+    this.query ??= gl.createQuery();
+    gl.beginQuery(clock.TIME_ELAPSED_EXT, this.query!);
+    return (this.asked = true);
   }
 
   private drawBlocks(): void {
@@ -275,13 +313,14 @@ export class Renderer {
       return shader;
     });
     gl.linkProgram(id);
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
-      const log = parts.map((shader) => gl.getShaderInfoLog(shader)).join('\n');
-      throw new Error(`Shader: ${log || gl.getProgramInfoLog(id)}`);
-    }
     const known = new Map<string, WebGLUniformLocation | null>();
     return {
       id,
+      check: () => {
+        if (gl.getProgramParameter(id, gl.LINK_STATUS)) return;
+        const log = parts.map((shader) => gl.getShaderInfoLog(shader)).join('\n');
+        throw new Error(`Shader: ${log || gl.getProgramInfoLog(id)}`);
+      },
       at: (name) => {
         if (!known.has(name)) known.set(name, gl.getUniformLocation(id, name));
         return known.get(name)!;

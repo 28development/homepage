@@ -121,14 +121,16 @@ void main() {
   world.z += sin(world.x * 0.011 + world.y * 0.007 - uTime * 1.5) * uIdle * size * 0.55;
 
   // The pointer parts the blocks like a hand in water; a click sends a ring through them.
+  // Pictures stay in one piece, there the blocks only rise.
+  float painted = mix(paintA, paintB, t);
   vec2 away = world.xy - uPointer.xy;
   float near = exp(-dot(away, away) / (uPointer.z * uPointer.z)) * uPointer.w;
-  world.xy += normalize(away + 0.001) * near * uPointer.z * 0.42;
-  world.z += near * uPointer.z * (0.25 + random.x * 0.7);
+  world.xy += normalize(away + 0.001) * near * uPointer.z * 0.42 * (1.0 - painted);
+  world.z += near * uPointer.z * mix(0.25 + random.x * 0.7, random.x * random.x * 0.9, painted);
   float ring = exp(-pow((length(world.xy - uPulse.xy) - uPulse.z) / 70.0, 2.0)) * uPulse.w;
   world.z += ring * 130.0;
 
-  float angle = air * uWild * (1.5 + random.y * 5.0) + near * 2.4 * (random.z - 0.3) + ring * 1.2;
+  float angle = air * uWild * (1.5 + random.y * 5.0) + near * 2.4 * (random.z - 0.3) * (1.0 - painted) + ring * 1.2;
   vec4 rest = normalize(mix(uTurnA, dot(uTurnA, uTurnB) < 0.0 ? -uTurnB : uTurnB, t));
   vec4 rotation = combine(vec4(axis * sin(angle * 0.5), cos(angle * 0.5)), rest);
 
@@ -140,8 +142,11 @@ void main() {
   vNormal = aNormal;
   vLocal = aPosition * 2.0;
   vWorld = world;
-  vColour = mix(cA, cB, t);
-  vPicture = mix(paintA, paintB, t);
+  vPicture = painted;
+  // No two blocks come out of the mould quite alike.
+  vColour = mix(cA, cB, t) * mix(0.95 + 0.07 * random.y, 1.0, vPicture);
+  // A block lifted out of a picture is a block again and takes the light.
+  vPicture *= 1.0 - 0.75 * smoothstep(0.02, 0.4, near);
 #endif
 }`;
 

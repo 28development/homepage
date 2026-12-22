@@ -140,7 +140,7 @@ export const site = {
 
   performance: {
     heading: 'Performance dieser Website',
-    text: 'Die Seite wird statisch ausgeliefert und lädt kein JavaScript-Framework. Die 3D-Darstellung läuft auf einem eigens entwickelten WebGL-Renderer. Alle Werte werden live in diesem Browser gemessen.',
+    text: 'Statisch ausgeliefert, ohne JavaScript-Framework, mit eigens entwickeltem WebGL-Renderer. Alle Werte werden live in diesem Browser gemessen.',
   },
 
   projects: {

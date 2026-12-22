@@ -18,15 +18,32 @@ function start(): void {
     failIfMajorPerformanceCaveat: true,
   });
   if (!gl) return void root.classList.add('no-gl');
-  try {
-    const stage = new Stage(canvas, gl);
-    stage.onmeasure = report;
-    plates(stage);
-  } catch (error) {
+  const fail = (error: unknown) => {
     console.error(error);
     root.classList.remove('gl');
     root.classList.add('no-gl');
+  };
+  try {
+    const stage = new Stage(canvas, gl);
+    stage.onfail = fail;
+    stage.onmeasure = report;
+    plates(stage);
+    beat(stage);
+  } catch (error) {
+    fail(error);
   }
+}
+
+/** Single frames are only reported while the place that draws them is in view. */
+function beat(stage: Stage): void {
+  const place = document.querySelector('[data-beat]')?.closest('section');
+  if (!place) return;
+  new IntersectionObserver(([entry]) => {
+    stage.onframe = entry.isIntersecting
+      ? (interval, cpu, gpu) =>
+          document.dispatchEvent(new CustomEvent('flut:frame', { detail: { interval, cpu, gpu } }))
+      : null;
+  }).observe(place);
 }
 
 /** The stack: a project or a row under the pointer pulls out the plates it belongs to. */

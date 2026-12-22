@@ -115,7 +115,9 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  background: var(--stone);
+  /* Follows the ground in view, so that pulling past the end shows no foreign colour. */
+  background: var(--now, var(--stone));
+  scrollbar-color: #8a939f transparent;
   scroll-padding-top: 0;
 }
 
@@ -220,6 +222,15 @@ button {
 
 html:not(.gl) .flut {
   display: none;
+}
+
+/* Under the pointer a picture gives way to the blocks it is made of (stage.ts sets the hole). */
+html.gl[data-motion='full'] [data-sharp] {
+  mask-image: radial-gradient(
+    circle clamp(90px, 11.5vw, 170px) at var(--hole-x, 50%) var(--hole-y, 50%),
+    rgb(0 0 0 / calc(1 - var(--hole, 0))) 42%,
+    #000 100%
+  );
 }
 
 /* ------------------------------------------------------------------
@@ -405,6 +416,105 @@ mark.todo {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* On paper: ink on white and close together, without what only works on a screen. */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  html {
+    font-size: 10.5px;
+  }
+
+  .flut,
+  .bar__nav,
+  .bar__open,
+  .speed,
+  .hero__stage,
+  .offer__side,
+  .offer__inline,
+  .stack__stage,
+  .stack__pick,
+  .end__stage,
+  .foot__motion,
+  .key,
+  [data-copy] {
+    display: none !important;
+  }
+
+  html,
+  body,
+  .sheet,
+  .foot {
+    --ground: #ffffff;
+    --read: #14171c;
+    --soft: #4d5560;
+    --line: #c3c9d1;
+    background: #ffffff !important;
+    color: #14171c !important;
+  }
+
+  .bar {
+    position: static !important;
+    translate: none !important;
+  }
+
+  .bar,
+  .foot {
+    padding-inline: 0 !important;
+  }
+
+  .sheet {
+    min-height: 0 !important;
+    padding: 18px 0 !important;
+  }
+
+  .case,
+  .me {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) !important;
+    align-items: start !important;
+    padding-block: 16px !important;
+  }
+
+  .me {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) !important;
+  }
+
+  .way__stop {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr) minmax(0, 5fr) !important;
+    padding-block: 9px !important;
+  }
+
+  .way__stop::before {
+    animation: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .offer__item {
+    min-height: 0 !important;
+    padding-block: 10px !important;
+  }
+
+  [data-sharp] {
+    opacity: 1 !important;
+    mask-image: none !important;
+  }
+
+  .head,
+  .title {
+    break-after: avoid;
+  }
+
+  .case,
+  .me,
+  .way__stop,
+  .stack__layer,
+  .offer__item {
+    break-inside: avoid;
+  }
 }
 
 /* Moving to the legal pages and back is one motion, not a cut. */

@@ -75,7 +75,13 @@ export interface Pulse {
 export class Stage {
   /** Called about once a second with what was measured. */
   onmeasure: ((pulse: Pulse) => void) | null = null;
+  /** Called for every frame while set: time since the last one, and the time it took the processor and the graphics card. */
+  onframe: ((interval: number, cpu: number, gpu: number | null) => void) | null = null;
 
+  /** Called when the graphics card cannot do it after all. */
+  onfail: ((error: unknown) => void) | null = null;
+
+  private opening = false;
   private scenes: Scene[] = [];
   private half: [number, number][] = [];
   private ready: boolean[] = [];
@@ -101,6 +107,8 @@ export class Stage {
   private scrolled = 0;
   private mouse = { x: 0, y: 0, tx: 0, ty: 0, force: 0, moved: -1e9 };
   private pulse = { x: 0, y: 0, age: 9 };
+  /** How far the picture under the pointer has opened. */
+  private hole = 0;
   private lift = new Float32Array(6);
   private glow = new Float32Array(6);
   private marked = new Float32Array(6);
@@ -110,7 +118,8 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     this.canvas = canvas;
-    const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+    // Phones, upright or lying down; a low laptop window is no phone.
+    const small = Math.min(window.innerWidth, window.innerHeight * 1.6) < 700;
     const row = small ? 76 : 104;
     this.budget = row * row;
     this.ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -196,8 +205,22 @@ export class Stage {
     else if (!first) this.wake();
   }
 
-  /** Curtain up. At the top of the page the mark rises out of the sea. */
+  /** Curtain up, as soon as the shaders are there too. At the top of the page the mark rises out of the sea. */
   private open(): void {
+    if (this.opening) return;
+    this.opening = true;
+    const begin = () => {
+      try {
+        if (this.renderer.compiled()) this.begin();
+        else setTimeout(begin, 24);
+      } catch (error) {
+        this.onfail?.(error);
+      }
+    };
+    begin();
+  }
+
+  private begin(): void {
     document.documentElement.classList.add('gl');
     this.measure();
     this.place = this.wanted();
@@ -312,6 +335,7 @@ export class Stage {
 
   private tick = (now: number): void => {
     if (!this.running) return;
+    const begun = performance.now();
     const raw = this.last ? now - this.last : 16.7;
     this.last = now;
     const dt = Math.min(raw, 50) / 1000;
@@ -340,7 +364,9 @@ export class Stage {
     }
 
     this.hand(dt, now, still);
+    this.renderer.probing = this.onframe !== null;
     this.draw(still);
+    if (raw < 250) this.onframe?.(raw, performance.now() - begun, this.renderer.gpu);
 
     const settled = still || (this.awake === 0 && Number.isInteger(this.place));
     if (settled) this.running = false;
@@ -435,6 +461,7 @@ export class Stage {
       const value = sharp.toFixed(3);
       if (scene.image.style.getPropertyValue('--sharp') !== value) scene.image.style.setProperty('--sharp', value);
     }
+    const open = this.part(t < 0.5 ? a : b, t < 0.5 ? boxA : boxB, Math.min(t, 1 - t), still);
     const nearPicture = Math.max(from.picture >= 0 ? 1 - t * 8 : 0, to.picture >= 0 ? 1 - (1 - t) * 8 : 0);
     const plain = clamp(nearPicture);
     from.relief *= clamp(t * 6);
@@ -454,11 +481,48 @@ export class Stage {
       time: this.time,
       idle: still ? 0 : (1 - plain) * (1 - sea),
       wild: still ? 0 : 1,
-      pointer: [this.mouse.x, this.mouse.y, Math.min(this.width, 1500) * 0.085, this.mouse.force * (1 - plain)],
+      pointer: [this.mouse.x, this.mouse.y, Math.min(this.width, 1500) * 0.085, mix(this.mouse.force, open, plain)],
       pulse: [this.pulse.x, this.pulse.y, this.pulse.age * 1100, still ? 0 : Math.exp(-this.pulse.age * 2.1) * (1 - plain)],
       plain,
+      sun: this.sun(x, y, still),
     };
     this.renderer.draw(frame);
+  }
+
+  /**
+   * One lamp hangs up on the left and belongs to the room, not to the form:
+   * a form that scrolls past below it changes its shadow, and the pointer
+   * swings it a little.
+   */
+  private sun(x: number, y: number, still: boolean): Vec3 {
+    const swing = still ? 0 : 1;
+    const v: Vec3 = [
+      -0.5 - clamp(x / this.width, -0.5, 0.5) * 0.24 + swing * (this.mouse.x / this.width) * 0.6,
+      0.78 - clamp(y / this.height, -0.8, 0.8) * 0.5 + swing * (this.mouse.y / this.height) * 0.3,
+      0.95,
+    ];
+    const length = Math.hypot(...v);
+    return [v[0] / length, v[1] / length, v[2] / length];
+  }
+
+  /** The pointer over a finished project picture: the image gives way to the blocks beneath it. Returns how far. */
+  private part(scene: Scene, box: DOMRect, travel: number, still: boolean): number {
+    const { image } = scene;
+    const x = this.mouse.x + this.width / 2;
+    const y = this.height / 2 - this.mouse.y;
+    const inside =
+      scene.name === 'picture' && !still && travel < 0.02 && this.mouse.force > 0.05 &&
+      x > box.left && x < box.right && y > box.top && y < box.bottom;
+    this.hole += ((inside ? this.mouse.force : 0) - this.hole) * 0.16;
+    if (this.hole < 0.004) this.hole = 0;
+    if (image) {
+      image.style.setProperty('--hole', this.hole.toFixed(3));
+      if (this.hole > 0) {
+        image.style.setProperty('--hole-x', `${(x - box.left).toFixed(1)}px`);
+        image.style.setProperty('--hole-y', `${(y - box.top).toFixed(1)}px`);
+      }
+    }
+    return this.hole;
   }
 
   /** Where the sea waits in the opening: beside the window, level with the mark, so that the blocks fly in clear of the text. */

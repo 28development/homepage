@@ -17,18 +17,20 @@ const shot = (id: string) => files[`../assets/projects/${id}.webp`].default;
     {projects.items.map((project) => (
       <li class="case" id={project.id} data-scene="picture" data-stage={`#${project.id}-stage`}>
         <div class="case__stage" id={`${project.id}-stage`}>
-          <Picture
-            src={shot(project.id)}
-            formats={['avif']}
-            fallbackFormat="webp"
-            widths={[640, 960, 1440, 1920]}
-            sizes="(max-width: 860px) 92vw, 56vw"
-            alt={`Startseite von ${project.title}`}
-            loading="lazy"
-            decoding="async"
-            class="over"
-            data-sharp
-          />
+          {/* The same way out as the button below, for those who go for the picture. */}
+          <a class="over" href={isTodo(project.href) ? undefined : project.href} rel="noopener" tabindex="-1">
+            <Picture
+              src={shot(project.id)}
+              formats={['avif']}
+              fallbackFormat="webp"
+              widths={[640, 960, 1440, 1920]}
+              sizes="(max-width: 860px) 92vw, 56vw"
+              alt={`Startseite von ${project.title}`}
+              loading="lazy"
+              decoding="async"
+              data-sharp
+            />
+          </a>
         </div>
         <article class="case__text over" aria-labelledby={`${project.id}-title`}>
           <h3 class="title" id={`${project.id}-title`}>{project.title}</h3>
@@ -68,6 +70,11 @@ const shot = (id: string) => files[`../assets/projects/${id}.webp`].default;
 
   .case__stage {
     aspect-ratio: 16 / 10;
+  }
+
+  .case__stage a {
+    display: block;
+    height: 100%;
   }
 
   .case__stage :global(img) {

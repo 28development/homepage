@@ -5,6 +5,8 @@ const root = document.documentElement;
 const bar = document.querySelector<HTMLElement>('[data-bar]');
 const grounds = [...document.querySelectorAll<HTMLElement>('[data-ground]')];
 if (bar && grounds.length) {
+  const tint = document.querySelector('meta[name="theme-color"]');
+  const colour = (ground: string) => getComputedStyle(root).getPropertyValue(`--${ground}`).trim();
   const links = [...bar.querySelectorAll<HTMLAnchorElement>('nav a')];
   let lastY = window.scrollY;
   let queued = false;
@@ -17,6 +19,13 @@ if (bar && grounds.length) {
       bar.classList.remove('g-stone', 'g-white', 'g-ink');
       bar.classList.add(`g-${ground}`);
     }
+    // The browser's own frame takes part: its bar on phones, and what shows when pulling past the end.
+    const middle = under(window.innerHeight / 2)?.dataset.ground ?? 'stone';
+    if (root.dataset.now !== middle) {
+      root.dataset.now = middle;
+      root.style.setProperty('--now', colour(middle));
+    }
+    if (tint && tint.getAttribute('content') !== colour(ground)) tint.setAttribute('content', colour(ground));
     bar.classList.toggle('is-on', y > 8);
     if (Math.abs(y - lastY) > 6 || y <= 60) {
       bar.classList.toggle('is-away', y > lastY && y > 60);

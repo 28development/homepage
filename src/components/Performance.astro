@@ -2,13 +2,13 @@
 /** Measured in the visitor's browser by src/scripts/performance.ts; without script the numbers stay out. */
 import { site } from '../content/site';
 const { performance } = site;
+/** `limit`: what Google calls good for the web vitals, and one frame at 60 fps. */
 const rows = [
-  { key: 'rate', label: 'Bildrate der 3D-Darstellung' },
-  { key: 'blocks', label: '3D-Blöcke gleichzeitig' },
-  { key: 'paint', label: 'Hauptinhalt sichtbar nach' },
-  { key: 'total', label: 'Übertragene Daten bis hier' },
-  { key: 'script', label: 'Davon JavaScript' },
-  { key: 'shift', label: 'Layout-Verschiebung (CLS)' },
+  { key: 'paint', label: 'Hauptinhalt sichtbar (LCP)', limit: '2,5 s' },
+  { key: 'input', label: 'Reaktionszeit (INP)', limit: '200 ms', before: 'Zum Messen klicken' },
+  { key: 'shift', label: 'Layout-Verschiebung (CLS)', limit: '0,1' },
+  { key: 'work', label: 'Rechenzeit pro Bild', limit: '16,7 ms', live: true },
+  { key: 'blocks', label: '3D-Blöcke gleichzeitig', live: true },
 ];
 ---
 <section class="speed g-ink" id="performance" data-ground="ink" data-scene="sea" data-stage="#sea-stage" aria-labelledby="speed-title">
@@ -16,17 +16,36 @@ const rows = [
     <div class="speed__say over">
       <h2 class="head" id="speed-title">{performance.heading}</h2>
       <p class="soft">{performance.text}</p>
+      <figure class="speed__beat" data-beat data-live>
+        <div><canvas role="img" aria-label="Verlauf der letzten Bildzeiten"></canvas></div>
+        <figcaption>
+          <span class="speed__rate" data-measure="rate">–</span>
+          <span class="soft">Eine Spalte je Bild. Hell ist die Rechenzeit, dunkel die Reserve.</span>
+        </figcaption>
+      </figure>
     </div>
-    <dl class="speed__rows over">
-      {rows.map((row) => <div><dt>{row.label}</dt><dd data-measure={row.key}>–</dd></div>)}
+    <dl class="speed__rows over" data-rows>
+      {rows.map((row) => (
+        <div data-row data-live={row.live} data-ask={row.before && ''}>
+          <dt>{row.label}</dt>
+          <dd><span data-measure={row.key}>{row.before ?? '–'}</span>{row.limit && <span class="speed__limit"> von {row.limit}</span>}</dd>
+        </div>
+      ))}
+      <div data-row>
+        <dt>Geladen</dt>
+        <dd><span data-measure="total">–</span><span class="speed__also">, davon <span data-measure="script">–</span> KB JavaScript</span></dd>
+      </div>
     </dl>
   </div>
 </section>
 
 <style>
+  /* The sea starts a sixth of a window below the middle of the box. In low windows the box grows,
+     so that what is written above stays clear of it: 550px here, 720px on phones. */
   .speed {
+    --hold: max(100svh, 1100px - 34svh);
     position: relative;
-    height: 170svh;
+    height: max(170svh, var(--hold) + 40svh);
     background: var(--ground);
     color: var(--read);
   }
@@ -38,8 +57,7 @@ const rows = [
     grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
     gap: 32px var(--gap);
     align-content: start;
-    height: 100svh;
-    min-height: 620px;
+    height: var(--hold);
     padding: clamp(72px, 13svh, 136px) var(--edge) 0;
   }
 
@@ -53,17 +71,93 @@ const rows = [
     max-width: 34rem;
   }
 
+  .speed__beat {
+    margin-top: 12px;
+  }
+
+  /* Reserves the drawing's height before the first frame arrives. */
+  .speed__beat > div {
+    max-width: 34rem;
+    height: 96px;
+    overflow: hidden;
+  }
+
+  .speed__beat figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    margin-top: 12px;
+    font-size: var(--size-small);
+  }
+
+  .speed__rate {
+    min-width: 3.6em;
+    font-weight: 600;
+  }
+
   .speed__rows > div {
+    position: relative;
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 24px;
-    padding-block: 11px;
-    border-top: 1px solid var(--line);
+    gap: 20px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
   }
 
-  .speed__rows > div:last-child {
-    border-bottom: 1px solid var(--line);
+  .speed__rows > div:first-child {
+    padding-top: 0;
+  }
+
+  /* The rule below a value doubles as its scale: the bright part is the share of the limit in use. */
+  .speed__rows > div::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 3px;
+    background: var(--read);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 1100ms var(--ease-out);
+  }
+  .speed[data-seen] .speed__rows > div::after {
+    transform: scaleX(var(--used, 0));
+  }
+  .speed__rows > div[data-over]::after {
+    background: var(--red);
+  }
+
+  .speed__rows [data-measure],
+  .speed__limit {
+    white-space: nowrap;
+  }
+
+  /* Better a second line for the name than for the value. */
+  .speed__rows > [data-ask] dd,
+  .speed__rows > [data-known] dd {
+    flex: none;
+  }
+
+  .speed__limit,
+  .speed__also {
+    color: var(--soft);
+    font-weight: 400;
+  }
+
+  .speed__rows > div:not([data-known]) .speed__limit {
+    display: none;
+  }
+
+  .speed__rows > [data-ask]:not([data-known]) dd {
+    color: var(--soft);
+    font-weight: 400;
+  }
+
+  /* Nothing moves, so there are no frames to measure. */
+  :global(html[data-motion='reduced']) .speed [data-live],
+  :global(html.no-gl) .speed [data-live] {
+    display: none;
   }
 
   .speed__rows dt {
@@ -72,8 +166,8 @@ const rows = [
   }
 
   .speed__rows dd {
-    flex: none;
     font-weight: 600;
+    text-align: right;
   }
 
   :global(html.no-gl) .speed {
@@ -87,14 +181,42 @@ const rows = [
   }
 
   @media (max-width: 860px) {
+    .speed {
+      --hold: max(100svh, 1440px - 40svh);
+    }
     .speed__hold {
       grid-template-columns: minmax(0, 1fr);
       gap: 24px;
-      min-height: 760px;
       padding-top: 64px;
+    }
+    .speed__say {
+      gap: 14px;
+    }
+    .speed__beat {
+      margin-top: -10px;
+    }
+    .speed__beat figcaption {
+      margin-top: 8px;
+    }
+    .speed__beat .soft {
+      display: none;
     }
     .speed__rows > div {
       padding-block: 8px;
+    }
+  }
+
+  /* One line per value down to 320px; a wrapped row would push the others while the values arrive. */
+  @media (max-width: 380px) {
+    .speed__rows > div {
+      gap: 10px;
+    }
+    .speed__rows dt {
+      font-size: 0.8125rem;
+    }
+    .speed__rows dd {
+      font-size: 0.9375rem;
+      letter-spacing: -0.01em;
     }
   }
 </style>
