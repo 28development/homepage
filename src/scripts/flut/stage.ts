@@ -31,6 +31,7 @@ interface Style {
 
 const on = (shape: ShapeName, more: Partial<Style> = {}): Style => ({ shape, colours: [PAPER, RED, SILVER, COAL], ...more });
 const STYLES: Record<string, Style> = {
+  lost: { shape: 'lost', colours: [PAPER, RED], yaw: -0.34, pitch: 0.2, fill: 0.88, gap: 0.4 },
   mark: { shape: 'mark', colours: [PAPER, RED], yaw: -0.46, pitch: 0.2, fill: 0.94, gap: 0.3 },
   picture: { shape: 'picture', colours: [PAPER], relief: 0.16, fill: 1, gap: 0.05 },
   browser: on('browser', { yaw: 0.5, pitch: 0.26, fill: 0.86, gap: 0.34 }),
@@ -44,6 +45,9 @@ const STYLES: Record<string, Style> = {
   dot: { shape: 'dot', colours: [RED], spin: 0.25, pitch: 0.3, fill: 0.9, gap: 1 },
 };
 
+/** Forms in which something goes on; the shader knows them by their number. */
+const WORK = ['servers', 'agents', 'browser', 'phone', 'knot'];
+
 interface Scene {
   element: HTMLElement;
   name: string;
@@ -53,6 +57,9 @@ interface Scene {
   picture: number;
   aspect: number;
   image: HTMLImageElement | null;
+  /** What the image was last told, so that it is only told what is new. */
+  sharp: string;
+  hole: string;
   colours: Float32Array;
   stage: HTMLElement;
   /** The stretch of the page, seen from the middle of the window, in which the form stands complete. */
@@ -81,6 +88,11 @@ export class Stage {
   /** Called when the graphics card cannot do it after all. */
   onfail: ((error: unknown) => void) | null = null;
 
+  /** Called when the system takes the graphics card away, as phones do with pages in the background. */
+  onlost: (() => void) | null = null;
+
+  private ending = new AbortController();
+  private watcher: ResizeObserver | null = null;
   private opening = false;
   private scenes: Scene[] = [];
   private half: [number, number][] = [];
@@ -106,7 +118,7 @@ export class Stage {
   private touched = 0;
   private scrolled = 0;
   private mouse = { x: 0, y: 0, tx: 0, ty: 0, force: 0, moved: -1e9 };
-  private pulse = { x: 0, y: 0, age: 9 };
+  private pulse = { x: 0, y: 0, age: 9, force: 1 };
   /** The forms have weight: scrolling tips them over a little, and they swing back. */
   private lean = { x: 0, v: 0, scroll: 0 };
   /** What the canvas shows when it shows something that does not move: nothing at all, or a finished picture. */
@@ -118,6 +130,7 @@ export class Stage {
   private marked = new Float32Array(6);
   private deltas: number[] = [];
   private measured = 0;
+  private view = 1;
   private slow = 0;
 
   constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
@@ -147,6 +160,8 @@ export class Stage {
         picture: image ? pictures++ : -1,
         aspect: name === 'portrait' ? 0.8 : 1.6,
         image,
+        sharp: '',
+        hole: '',
         colours: pack(style.colours),
         stage: element,
         from: 0,
@@ -204,8 +219,9 @@ export class Stage {
     this.half[built.layer] = built.half;
     const first = !this.ready.some(Boolean);
     this.ready[built.layer] = true;
-    const sea = this.scenes.find((scene) => scene.name === 'sea');
-    if (!this.running && !this.last && sea && this.ready[sea.layer]) this.open();
+    // The opening needs the sea too, where there is one.
+    const other = this.scenes.find((scene) => scene.name === 'sea') ?? this.scenes[0];
+    if (!this.running && !this.last && this.ready[other.layer]) this.open();
     else if (!first) this.wake();
   }
 
@@ -255,7 +271,7 @@ export class Stage {
 
   private measure(): void {
     const scroll = window.scrollY;
-    const view = window.innerHeight;
+    const view = (this.view = window.innerHeight);
     let previous = -Infinity;
     for (const scene of this.scenes) {
       const inline = scene.element.querySelector<HTMLElement>('[data-stage-inline]');
@@ -276,13 +292,13 @@ export class Stage {
 
   /** The place the scroll position asks for. */
   private wanted(): number {
-    const middle = window.scrollY + window.innerHeight / 2;
-    const { scenes } = this;
+    const { scenes, view } = this;
+    const middle = window.scrollY + view / 2;
     for (let i = 0; i < scenes.length; i++) {
       if (middle <= scenes[i].to || i === scenes.length - 1) return i;
       const next = scenes[i + 1];
       if (middle < next.from) {
-        const start = Math.max(scenes[i].to, next.from - window.innerHeight * 0.75);
+        const start = Math.max(scenes[i].to, next.from - view * 0.75);
         return i + clamp((middle - start) / Math.max(1, next.from - start));
       }
     }
@@ -292,36 +308,43 @@ export class Stage {
   /* -------------------------------------------------------------- input */
 
   private listen(): void {
+    const { signal } = this.ending;
     window.addEventListener('scroll', () => {
       this.scrolled = performance.now();
       this.wake();
-    }, { passive: true });
+    }, { passive: true, signal });
     window.addEventListener('resize', () => {
       this.shown = '';
       this.resize();
       this.wake();
-    });
-    new ResizeObserver(() => {
+    }, { signal });
+    this.watcher = new ResizeObserver(() => {
       this.measure();
       this.wake();
-    }).observe(document.body);
+    });
+    this.watcher.observe(document.body);
     window.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'touch') return;
       this.mouse.tx = event.clientX - this.width / 2;
       this.mouse.ty = this.height / 2 - event.clientY;
       this.mouse.moved = performance.now();
       this.wake();
-    }, { passive: true });
+    }, { passive: true, signal });
     window.addEventListener('pointerdown', (event) => {
       if (this.still || (event.target as Element).closest?.('a, button, input, label')) return;
-      this.pulse = { x: event.clientX - this.width / 2, y: this.height / 2 - event.clientY, age: 0 };
+      this.pulse = { x: event.clientX - this.width / 2, y: this.height / 2 - event.clientY, age: 0, force: 1 };
       this.wake();
-    }, { passive: true });
-    document.addEventListener('motionchange', () => this.wake());
-    this.canvas.addEventListener('webglcontextlost', () => {
-      this.running = false;
-      document.documentElement.classList.replace('gl', 'no-gl');
-    });
+    }, { passive: true, signal });
+    document.addEventListener('motionchange', () => this.wake(), { signal });
+    this.canvas.addEventListener('webglcontextlost', () => this.onlost?.(), { signal });
+  }
+
+  /** Lets go of everything, so that a new stage can take over. */
+  stop(): void {
+    this.running = false;
+    this.ending.abort();
+    this.watcher?.disconnect();
+    this.worker.terminate();
   }
 
   /** Load test: draws every block as split × split slimmer ones. */
@@ -336,10 +359,10 @@ export class Stage {
   }
 
   /** Sends a ring through the blocks, starting in the middle of an element. */
-  strike(element: Element): void {
+  strike(element: Element, force = 1): void {
     if (this.still) return;
     const box = element.getBoundingClientRect();
-    this.pulse = { x: box.left + box.width / 2 - this.width / 2, y: this.height / 2 - box.top - box.height / 2, age: 0 };
+    this.pulse = { x: box.left + box.width / 2 - this.width / 2, y: this.height / 2 - box.top - box.height / 2, age: 0, force };
     this.wake();
   }
 
@@ -361,6 +384,9 @@ export class Stage {
 
   private tick = (now: number): void => {
     if (!this.running) return;
+    // While a form only breathes, screens with 120 pictures a second get every other one.
+    const calm = !this.onframe && !this.intro && Number.isInteger(this.place) && now - this.touched > 1200;
+    if (calm && now - this.last < 9.5) return void requestAnimationFrame(this.tick);
     const begun = performance.now();
     const raw = this.last ? now - this.last : 16.7;
     this.last = now;
@@ -453,7 +479,7 @@ export class Stage {
       relief: (style.relief ?? 0) * (still ? 0 : 1),
       sea,
       lifted: scene.name === 'stack',
-      atWork: scene.name === 'servers' ? 1 : scene.name === 'agents' ? 2 : 0,
+      atWork: WORK.indexOf(scene.name) + 1,
     };
   }
 
@@ -467,10 +493,10 @@ export class Stage {
     const high = Math.min(scenes.length - 1, low + 1);
     const t = this.place - low;
     const a = scenes[available(low)];
-    // In the opening the other end is the sea.
-    const b = this.intro > 0 ? scenes.find((scene) => scene.name === 'sea')! : scenes[available(high)];
+    // In the opening the other end is the sea, or the form itself beside the window.
+    const b = this.intro > 0 ? (scenes.find((scene) => scene.name === 'sea') ?? a) : scenes[available(high)];
     const boxA = a.stage.getBoundingClientRect();
-    const boxB = this.intro > 0 ? this.wings(boxA) : b.stage.getBoundingClientRect();
+    const boxB = this.intro > 0 ? this.wings(boxA, b.name === 'sea') : b.stage.getBoundingClientRect();
     if (t === 0 && this.away(a, boxA)) {
       if (this.shown !== 'nothing') this.renderer.clear();
       this.shown = 'nothing';
@@ -504,7 +530,7 @@ export class Stage {
       const distance = Math.abs(this.place - scenes.indexOf(scene));
       const sharp = still ? 1 : smooth(clamp((0.1 - distance) / 0.07));
       const value = sharp.toFixed(3);
-      if (scene.image.style.getPropertyValue('--sharp') !== value) scene.image.style.setProperty('--sharp', value);
+      if (scene.sharp !== value) scene.image.style.setProperty('--sharp', (scene.sharp = value));
     }
     const open = this.part(t < 0.5 ? a : b, t < 0.5 ? boxA : boxB, Math.min(t, 1 - t), still);
     const nearPicture = Math.max(from.picture >= 0 ? 1 - t * 8 : 0, to.picture >= 0 ? 1 - (1 - t) * 8 : 0);
@@ -527,7 +553,7 @@ export class Stage {
       idle: still ? 0 : (1 - plain) * (1 - sea),
       wild: still ? 0 : 1,
       pointer: [this.mouse.x, this.mouse.y, Math.min(this.width, 1500) * 0.085, mix(this.mouse.force, open, plain)],
-      pulse: [this.pulse.x, this.pulse.y, this.pulse.age * 1100, still ? 0 : Math.exp(-this.pulse.age * 2.1) * (1 - plain)],
+      pulse: [this.pulse.x, this.pulse.y, this.pulse.age * 1100, still ? 0 : this.pulse.force * Math.exp(-this.pulse.age * 2.1) * (1 - plain)],
       plain,
       sun: this.sun(x, y, still),
       floor: this.intro > 0 || !sea ? -9 : 1 - (2 * this.shore((seaA ? a : b).stage)) / this.height,
@@ -580,7 +606,8 @@ export class Stage {
     this.hole += ((inside ? this.mouse.force : 0) - this.hole) * 0.16;
     if (this.hole < 0.004) this.hole = 0;
     if (image) {
-      image.style.setProperty('--hole', this.hole.toFixed(3));
+      const hole = this.hole.toFixed(3);
+      if (scene.hole !== hole) image.style.setProperty('--hole', (scene.hole = hole));
       if (this.hole > 0) {
         image.style.setProperty('--hole-x', `${(x - box.left).toFixed(1)}px`);
         image.style.setProperty('--hole-y', `${(y - box.top).toFixed(1)}px`);
@@ -590,7 +617,8 @@ export class Stage {
   }
 
   /** Where the sea waits in the opening: beside the window, level with the mark, so that the blocks fly in clear of the text. */
-  private wings(mark: DOMRect) {
+  private wings(mark: DOMRect, sea: boolean) {
+    if (!sea) return new DOMRect(this.width * 1.25, mark.top, mark.width, mark.height);
     const drop = this.height * (this.narrow ? 0.39 : 0.3);
     const y = mark.top + mark.height / 2 - drop - this.height / 2;
     return new DOMRect(this.width * (this.narrow ? 1.7 : 1.45), y, this.width, this.height);

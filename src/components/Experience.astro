@@ -24,6 +24,7 @@ const groups = [
     {groups.map((group) => (
       <div>
         {group.label && <h3 class="way__label">{group.label}</h3>}
+        {!group.label && <p class="way__axis" aria-hidden="true"><span>{first}</span><span>heute</span></p>}
         <ol>
           {group.stations.map((station) => (
             <li class="way__stop" style={span(station.period)} data-current={/seit/i.test(String(station.period)) || undefined}>
@@ -50,6 +51,16 @@ const groups = [
     font-size: var(--size-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
+  }
+
+  /* What the rules below measure. */
+  .way__axis {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    color: var(--soft);
+    font-size: var(--size-small);
+    line-height: 1.4;
   }
 
   .way__stop {

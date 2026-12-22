@@ -1,7 +1,65 @@
 ---
-import Legal from '../layouts/Legal.astro';
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Flut from '../components/Flut.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { site } from '../content/site';
 ---
-<Legal title="Seite nicht gefunden" dated={false}>
-  <p>Die aufgerufene Seite existiert nicht oder wurde verschoben.</p>
-  <p><a class="link" href="/#projekte">Zu den Projekten</a></p>
-</Legal>
+<Base title={`Seite nicht gefunden – ${site.name.full}`} description="Diese Seite gibt es nicht." noindex>
+  <SiteHeader base="/" ground="stone" />
+  <Flut />
+  <main id="inhalt">
+    <section class="lost sheet g-stone" data-ground="stone" data-scene="lost" data-stage="#lost-stage">
+      <div class="lost__stage" id="lost-stage" aria-hidden="true"><p class="lost__flat">404</p></div>
+      <div class="over">
+        <h1 class="head">Seite nicht gefunden</h1>
+        <p class="lead soft">Die aufgerufene Seite existiert nicht oder wurde verschoben.</p>
+        <p class="lost__go">
+          <a class="key" href="/" data-stir="#lost-stage">Zur Startseite</a>
+          <a class="link" href="/#projekte">Zu den Projekten</a>
+        </p>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</Base>
+
+<style>
+  .lost {
+    display: grid;
+    grid-template-rows: minmax(220px, 1fr) auto;
+    gap: clamp(20px, 4vw, 48px);
+    min-height: calc(100svh - 72px);
+    padding-block: calc(var(--bar) + 16px) clamp(32px, 5vw, 72px);
+  }
+
+  .lost__stage {
+    display: grid;
+    align-items: center;
+  }
+
+  /* Without WebGL the number is simply printed; the display face has no figures. */
+  .lost__flat {
+    display: none;
+    font-size: clamp(8rem, 30vw, 22rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  :global(html.no-gl) .lost__flat {
+    display: block;
+  }
+
+  .lost .lead {
+    max-width: 36rem;
+    margin-top: 16px;
+  }
+
+  .lost__go {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 28px;
+    margin-top: 28px;
+  }
+</style>

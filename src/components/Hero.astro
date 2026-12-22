@@ -8,7 +8,7 @@ const { hero } = site;
     <h1>{hero.heading}</h1>
     <p class="lead">{hero.lead}</p>
     <p class="hero__go">
-      <a class="key" href={hero.primary.href}>{hero.primary.label}</a>
+      <a class="key" href={hero.primary.href} data-stir="#hero-stage">{hero.primary.label}</a>
       <a class="link" href={hero.secondary.href}>{hero.secondary.label}</a>
     </p>
   </div>
@@ -79,6 +79,14 @@ const { hero } = site;
       order: -1;
       height: 100%;
       min-height: 200px;
+    }
+  }
+
+  /* Decided by the window, not by the text: otherwise the row breaks the moment the font arrives. */
+  @media (max-width: 429px) {
+    .hero__go {
+      flex-direction: column;
+      align-items: flex-start;
     }
   }
 </style>

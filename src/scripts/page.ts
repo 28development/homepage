@@ -63,7 +63,8 @@ const bar = document.querySelector<HTMLElement>('[data-bar]');
 const grounds = [...document.querySelectorAll<HTMLElement>('[data-ground]')];
 if (bar && grounds.length) {
   const tint = document.querySelector('meta[name="theme-color"]');
-  const colour = (ground: string) => getComputedStyle(root).getPropertyValue(`--${ground}`).trim();
+  const colours: Record<string, string> = {};
+  const colour = (ground: string) => (colours[ground] ??= getComputedStyle(root).getPropertyValue(`--${ground}`).trim());
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-bar] nav a, [data-menu] nav a')];
   const nav = bar.querySelector('nav');
   let here: string | undefined;

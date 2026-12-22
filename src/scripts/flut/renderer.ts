@@ -20,7 +20,7 @@ export interface Look {
   relief: number;
   sea: boolean;
   lifted: boolean;
-  /** What goes on in the form: 1 servers, 2 agents, 0 nothing. */
+  /** What goes on in the form: see WORK in the stage; 0 nothing. */
   atWork: number;
 }
 

@@ -27,7 +27,7 @@ uniform float uFloor;        // where the sea's section ends, in clip space
 uniform vec3 uColourA[6], uColourB[6];
 uniform float uLift[6];
 uniform vec2 uLifted;        // is A the stack, is B the stack
-uniform ivec2 uAtWork;       // what goes on in A and in B: 1 servers, 2 agents, 0 nothing
+uniform ivec2 uAtWork;       // what goes on in A and in B: 1 servers, 2 agents, 3 browser, 4 phone, 5 knot, 0 nothing
 uniform float uTime, uIdle, uWild;
 uniform vec4 uPointer;       // x, y, radius, strength
 uniform vec4 uPulse;         // x, y, radius, strength
@@ -85,6 +85,24 @@ void talk(int slot, vec3 position, inout float size, inout vec3 colour, vec3 col
   size *= 1.0 + message * 0.9;
 }
 
+/** Pages build themselves up: what stands out of the window sinks flush and rises again, from the top left. */
+void build(int slot, float top, inout vec3 position) {
+  if (slot == 0 || position.y > top || position.z <= 0.0) return;
+  float now = fract(uTime / 8.0) * 8.0;
+  float turnOf = 1.0 + (top - position.y) * 0.95 + (position.x + 1.0) * 0.22;
+  float up = 1.0 - smoothstep(0.0, 0.7, now) * (1.0 - smoothstep(turnOf, turnOf + 0.6, now));
+  position.z *= up;
+}
+
+/** A red stretch runs along the knot. The place on the curve follows from the position. */
+void run(vec3 position, inout vec3 colour, vec3 colours[6]) {
+  float t = atan(position.y, position.x) * 0.5;
+  float around = atan(position.z / 0.3, (length(position.xy) - 0.52) / 0.24);
+  if (cos(3.0 * t - around) < 0.0) t += 3.14159265;
+  float way = fract(t / 6.2831853 - uTime * 0.075);
+  colour = mix(colours[0], colours[1], smoothstep(0.0, 0.008, way) * (1.0 - smoothstep(0.055, 0.063, way)));
+}
+
 /** Puts one block of one form in place and says which colour it has. */
 void place(vec4 cell, vec2 inner, float sea, float lifted, vec4 rotation, float scale, vec2 picture, float relief, vec3 colours[6], int atWork,
            out vec3 position, out float size, out vec3 colour, out float painted) {
@@ -118,6 +136,9 @@ void place(vec4 cell, vec2 inner, float sea, float lifted, vec4 rotation, float 
   }
   if (atWork == 1) serve(slot, position, colour, colours);
   if (atWork == 2) talk(slot, position, size, colour, colours);
+  if (atWork == 3) build(slot, 0.52, position);
+  if (atWork == 4) build(slot, 0.78, position);
+  if (atWork == 5) run(position, colour, colours);
   position = turn(rotation, position) * scale;
   size *= scale;
 }

@@ -6,7 +6,7 @@
  */
 
 export type ShapeName =
-  | 'mark' | 'sea' | 'browser' | 'phone' | 'servers' | 'agents' | 'knot' | 'stack' | 'dot' | 'picture';
+  | 'mark' | 'lost' | 'sea' | 'browser' | 'phone' | 'servers' | 'agents' | 'knot' | 'stack' | 'dot' | 'picture';
 
 export interface Job {
   layer: number;
@@ -155,6 +155,21 @@ function sea(budget: number, narrow: boolean, aspect: number): Cells {
     z -= step * 1.04;
   }
   return cells;
+}
+
+/** 404, with the dot of the logo for the zero and fours cut like its letters. */
+function lost(): Volume {
+  const solid: Solid = (x, y, z) => {
+    if (x * x + y * y + z * z <= 0.43 * 0.43) return 2;
+    if (Math.abs(z) > 0.17) return 0;
+    const u = Math.abs(x) - 1.02;
+    if (Math.abs(u) > 0.43 || Math.abs(y) > 0.62) return 0;
+    const side = Math.sign(x) * u;
+    if (side > 0.15) return 1; // the stem
+    if (side < -0.15) return y > -0.28 ? 1 : 0;
+    return y > -0.28 && y < 0 ? 1 : 0; // the bar
+  };
+  return { solid, half: [1.45, 0.62, 0.43] };
 }
 
 function browser(): Volume {
@@ -324,6 +339,7 @@ export function build(job: Job, budget: number, narrow: boolean): Built {
   switch (job.shape) {
     case 'mark': cells = mark(budget); half = [1, 38 / 46]; break;
     case 'sea': cells = sea(budget, narrow, job.aspect ?? 1.6); break;
+    case 'lost': cells = fill(lost()); break;
     case 'browser': cells = fill(browser()); break;
     case 'phone': cells = fill(phone()); break;
     case 'servers': cells = fill(servers()); break;

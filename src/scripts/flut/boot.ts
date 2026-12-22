@@ -2,11 +2,19 @@
 import { Stage } from './stage';
 
 const root = document.documentElement;
-const canvas = document.querySelector<HTMLCanvasElement>('[data-flut]');
+let canvas = document.querySelector<HTMLCanvasElement>('[data-flut]');
+let stage: Stage | null = null;
+/** How often the world was built anew after the system had taken the graphics card away. */
+let returns = 0;
 
 /** What the page is doing right now, for whoever wants to show it. */
 const report = (detail: { fps: number; blocks: number; calls: number }) =>
   document.dispatchEvent(new CustomEvent('flut:measure', { detail }));
+
+const print = () => {
+  root.classList.remove('gl');
+  root.classList.add('no-gl');
+};
 
 function start(): void {
   if (!canvas) return;
@@ -17,61 +25,90 @@ function start(): void {
     powerPreference: 'high-performance',
     failIfMajorPerformanceCaveat: true,
   });
-  if (!gl) return void root.classList.add('no-gl');
+  if (!gl) return print();
   const fail = (error: unknown) => {
     console.error(error);
-    root.classList.remove('gl');
-    root.classList.add('no-gl');
+    stage = null;
+    print();
   };
   try {
-    const stage = new Stage(canvas, gl);
+    root.classList.remove('no-gl');
+    stage = new Stage(canvas, gl);
     stage.onfail = fail;
     stage.onmeasure = report;
-    plates(stage);
-    beat(stage);
-    // The address went into the clipboard: the ball in the contact section confirms it.
-    document.addEventListener('page:copied', () => {
-      const ball = document.querySelector('#end-stage');
-      if (ball) stage.strike(ball);
-    });
+    stage.onlost = again;
+    beat();
   } catch (error) {
     fail(error);
   }
 }
 
-/** Single frames are only reported while the place that draws them is in view. */
-function beat(stage: Stage): void {
-  const place = document.querySelector('[data-beat]')?.closest('section');
-  if (!place) return;
-  // The load test ends with the section, wherever the visitor goes from here.
+/**
+ * Phones take the graphics card away from pages in the background. The printed
+ * page steps in, and once somebody is looking again the world is built anew.
+ */
+function again(): void {
+  stage?.stop();
+  stage = null;
+  print();
+  if (++returns > 4) return;
+  const retry = () => {
+    if (document.hidden) return void document.addEventListener('visibilitychange', retry, { once: true });
+    const fresh = canvas!.cloneNode() as HTMLCanvasElement;
+    canvas!.replaceWith(fresh);
+    canvas = fresh;
+    start();
+  };
+  setTimeout(retry, 500);
+}
+
+/* Single frames are only reported while the place that draws them is in view. */
+const place = document.querySelector('[data-beat]')?.closest('section');
+let watched = false;
+function beat(): void {
+  if (!stage) return;
+  stage.onframe = watched
+    ? (interval, cpu, gpu) => document.dispatchEvent(new CustomEvent('flut:frame', { detail: { interval, cpu, gpu } }))
+    : null;
+}
+if (place) {
   const load = place.querySelector<HTMLFormElement>('[data-load]');
   load?.addEventListener('change', (event) => {
-    stage.load(Number((event.target as HTMLInputElement).value));
-    stage.strike(place.querySelector('#sea-stage') ?? place);
+    stage?.load(Number((event.target as HTMLInputElement).value));
+    stage?.strike(place.querySelector('#sea-stage') ?? place);
   });
   new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting && load) {
+    watched = entry.isIntersecting;
+    // The load test ends with the section, wherever the visitor goes from here.
+    if (!watched && load) {
       load.reset();
-      stage.load(1);
+      stage?.load(1);
     }
-    stage.onframe = entry.isIntersecting
-      ? (interval, cpu, gpu) =>
-          document.dispatchEvent(new CustomEvent('flut:frame', { detail: { interval, cpu, gpu } }))
-      : null;
+    beat();
   }).observe(place);
 }
 
-/** The stack: a project or a row under the pointer pulls out the plates it belongs to. */
-function plates(stage: Stage): void {
-  const section = document.querySelector<HTMLElement>('[data-stack]');
-  if (!section) return;
-  const rows = [...section.querySelectorAll<HTMLElement>('[data-layer]')];
-  let picked: number[] = rows.map(() => 0);
-  document.addEventListener('stack:pick', (event) => stage.mark((picked = (event as CustomEvent<number[]>).detail)));
-  rows.forEach((row, index) => {
-    row.addEventListener('pointerenter', () => stage.mark(rows.map((_, i) => (i === index ? 1 : 0))));
-    row.addEventListener('pointerleave', () => stage.mark(picked));
-  });
-}
+/* The stack: a project or a row under the pointer pulls out the plates it belongs to. */
+const rows = [...document.querySelectorAll<HTMLElement>('[data-stack] [data-layer]')];
+let picked: number[] = rows.map(() => 0);
+document.addEventListener('stack:pick', (event) => stage?.mark((picked = (event as CustomEvent<number[]>).detail)));
+rows.forEach((row, index) => {
+  row.addEventListener('pointerenter', () => stage?.mark(rows.map((_, i) => (i === index ? 1 : 0))));
+  row.addEventListener('pointerleave', () => stage?.mark(picked));
+});
+
+/* The address went into the clipboard: the ball in the contact section confirms it. */
+document.addEventListener('page:copied', () => {
+  const ball = document.querySelector('#end-stage');
+  if (ball) stage?.strike(ball);
+});
+
+/* The main buttons and the form next to them belong together: reaching for one stirs the other. */
+document.querySelectorAll<HTMLElement>('[data-stir]').forEach((button) =>
+  button.addEventListener('pointerenter', (event) => {
+    const form = document.querySelector(button.dataset.stir!);
+    if (form && event.pointerType === 'mouse') stage?.strike(form, 0.4);
+  }),
+);
 
 start();
